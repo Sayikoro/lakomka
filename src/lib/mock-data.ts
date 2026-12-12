@@ -12,7 +12,12 @@ const brandLogo = (slug: string) => `/uploads/brands/${slug}.png`;
 const icon = (name: string) => `/uploads/icons/${name}.svg`;
 
 /* Нейтральная локальная картинка-фолбэк (собственный ассет магазина) */
-const fallbackImage = "/brand/tuby.webp";
+/* Task 161: нейтральная заглушка вместо картинки туба. Раньше общим
+ * фолбэком была /brand/tuby.webp — она «протекала» в чужие категории
+ * (владелец видел «картинки из туб» в плитке «Игрушки» и др.), ведь
+ * этим фолбэком пользуются все мок-товары и все мок-категории, у
+ * которых нет своей иконки. У «Туб» своя честная иконка — tuby.webp. */
+const fallbackImage = "/brand/category-placeholder.svg";
 
 const candyPlaceholder = (label: string) =>
   `https://placehold.co/400x400/f5e6d3/7a4a1e.png?text=${encodeURIComponent(label)}`;

@@ -96,14 +96,17 @@ export function ProductForm({ mode, initial }: Props) {
   const [seoOpen, setSeoOpen] = useState(false);
 
   /* Task 152: выбор категории прямо в форме (раньше — только массовая
-   * операция из списка). Категории берём same-origin /api/categories:
+   * операция из списка). Категории берём same-origin админ-эндпоинт:
    * витринная getCategories() зовёт PHP_API_URL — абсолютный URL серверного
-   * билда, из браузера другой origin и CORS-блок. */
+   * билда, из браузера другой origin и CORS-блок.
+   * Task 161: именно админ-эндпоинт — публичный /api/categories больше не
+   * отдаёт скрытые категории, а в форме они нужны (назначить товар в
+   * скрытую категорию можно, это не «включает» её на витрине). */
   const [categories, setCategories] = useState<Category[]>([]);
   useEffect(() => {
     let alive = true;
     const api = process.env.NEXT_PUBLIC_API_URL ?? "/api";
-    fetch(`${api}/categories`, { cache: "no-store" })
+    fetch(`${api}/admin/categories`, { credentials: "include", cache: "no-store" })
       .then((r) => (r.ok ? r.json() : { data: [] }))
       .then((j) => {
         if (alive && Array.isArray(j.data)) setCategories(j.data as Category[]);

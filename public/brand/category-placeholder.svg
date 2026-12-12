@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" role="img" aria-label="Категория без фото">
+  <!-- Task 161: нейтральная заглушка для категорий без товаров/картинок.
+       Раньше общим фолбэком была картинка туба (/brand/tuby.webp) — она
+       появлялась в чужих категориях («картинки из туб в игрушках»). -->
+  <rect x="14" y="36" width="68" height="46" rx="8" fill="#f3ede4"/>
+  <rect x="14" y="36" width="68" height="46" rx="8" fill="none" stroke="#c9b8a3" stroke-width="4"/>
+  <path d="M14 54h68" stroke="#c9b8a3" stroke-width="4"/>
+  <rect x="40" y="36" width="16" height="46" fill="#c9b8a3" opacity="0.45"/>
+  <path d="M48 34C40 22 22 24 22 34c0 8 12 10 26 0Z" fill="none" stroke="#c9b8a3" stroke-width="4"/>
+  <path d="M48 34c8-12 26-10 26 0 0 8-12 10-26 0Z" fill="none" stroke="#c9b8a3" stroke-width="4"/>
+</svg>

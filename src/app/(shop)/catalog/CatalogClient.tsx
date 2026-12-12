@@ -9,7 +9,7 @@ import { SmartImg } from "@/components/ui/SmartImg";
 import { DualSlider, SORT_OPTIONS, priceLabel, weightLabel } from "@/components/ui/DualSlider";
 import type { SortKey } from "@/components/ui/DualSlider";
 import { useT } from "@/components/texts/TextsProvider";
-import { fetchLiveProducts, productsDiffer } from "@/lib/product-api";
+import { fetchLiveCategories, fetchLiveProducts, productsDiffer } from "@/lib/product-api";
 import { getRecentlyViewed } from "@/lib/recently-viewed";
 import { formatPrice } from "@/lib/utils";
 import type { Category } from "@/lib/products";
@@ -98,13 +98,30 @@ function RecentCard({ product }: { product: Product }) {
 
 export function CatalogClient({
   products,
-  categories,
+  categories: initialCategories,
   template = "classic",
   showVideos = true,
   initialCategory,
 }: Props) {
   const t = useT();
   const [category, setCategory] = useState<string>(initialCategory ?? "all"); // slug категории | "all"
+  /* Task 161: категории — не мёртвый запечённый prop, а живой список: старт
+     с запечённых (SEO, гидратация без рассинхрона), после монтирования —
+     свежий справочник с /api/categories. Скрытая владельцем категория
+     исчезает из фильтров и лендингов без пересборки, новая — появляется. */
+  const [categories, setCategories] = useState<Category[]>(initialCategories);
+  useEffect(() => {
+    let cancelled = false;
+    fetchLiveCategories().then((fresh) => {
+      if (cancelled || !fresh) return;
+      setCategories((cur) =>
+        JSON.stringify(cur) === JSON.stringify(fresh) ? cur : fresh,
+      );
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
   const [weightIdx, setWeightIdx] = useState<[number, number]>([0, 0]); // индексы ступеней, пересчитываются от данных
   const [priceRange, setPriceRange] = useState<[number, number]>([0, 0]); // kopecks, пересчитываются от данных
   const [search, setSearch] = useState("");
@@ -311,6 +328,13 @@ export function CatalogClient({
     void Promise.resolve().then(() => setPickedIcons(map));
   }, [liveProducts, categories]); // пересбор и на монтаже, и при приходе живых данных
 
+  /* Task 161: выбранная категория не нашлась в справочнике (категория
+     скрыта владельцем или удалена) — при активном фильтре каталог НЕ
+     должен показывать все товары подряд: честное пустое состояние.
+     (Раньше: find давал null → фильтр молча пропадал → лендинг скрытой
+     категории до пересборки показывал весь каталог.) */
+  const categoryMissing = category !== "all" && selectedCategory === null;
+
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     const wLo = weightSteps[weightIdx[0]];
@@ -318,6 +342,7 @@ export function CatalogClient({
     const weightActive = boundsReady && weightSteps.length > 0 && (weightIdx[0] > 0 || weightIdx[1] < weightSteps.length - 1);
     const priceActive = boundsReady && (priceRange[0] > priceBounds.min || priceRange[1] < priceBounds.max);
     const cat = selectedCategory; // Task 159: из полного списка категорий
+    if (categoryMissing) return []; // Task 161: скрытая/неизвестная категория — пусто
 
     return liveProducts.filter((p) => {
       if (cat && p.category_id !== cat.id) return false;
@@ -329,7 +354,7 @@ export function CatalogClient({
       if (q && !p.name.toLowerCase().includes(q)) return false;
       return true;
     });
-  }, [liveProducts, selectedCategory, weightIdx, weightSteps, priceRange, priceBounds, search, boundsReady]);
+  }, [liveProducts, selectedCategory, categoryMissing, weightIdx, weightSteps, priceRange, priceBounds, search, boundsReady]);
 
   const hasFilters =
     category !== "all" ||
@@ -630,10 +655,14 @@ export function CatalogClient({
             className="rounded-[var(--radius-card)] border border-dashed border-[var(--color-border)] p-12 text-center text-[var(--color-muted)]"
           >
             {/* Task 159: в выбранной категории товаров нет — называем её,
-                а не «ничего не нашлось по фильтрам» (лендинг /catalog/<slug>) */}
+                а не «ничего не нашлось по фильтрам» (лендинг /catalog/<slug>).
+                Task 161: категория скрыта/неизвестна (не в справочнике) —
+                отдельный текст, и тоже пустое состояние, а не весь каталог. */}
             {selectedCategory
               ? t("catalog_category_empty", { name: selectedCategory.name })
-              : t("catalog_empty_result")}
+              : categoryMissing
+                ? t("catalog_category_missing")
+                : t("catalog_empty_result")}
           </div>
         ) : (
           <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-4">

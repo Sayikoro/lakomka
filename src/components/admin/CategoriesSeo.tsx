@@ -17,6 +17,8 @@ interface AdminCategory {
   slug: string;
   name: string;
   sort_order: number;
+  is_hidden?: number;        // Task 161: 1 = скрыта с витрины владельцем
+  products_count?: number;   // Task 161: активных товаров (для бейджа «нет подарков»)
   meta_title: string;
   meta_description: string;
   seo_text: string;
@@ -30,6 +32,8 @@ export function CategoriesSeo() {
   const [savingId, setSavingId] = useState<number | null>(null);
   const [savedId, setSavedId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /* Task 161: id категории, для которой летит запрос смены видимости */
+  const [visBusyId, setVisBusyId] = useState<number | null>(null);
 
   /* Task 158: весь блок — скрывающаяся панель (просил владелец: SEO-редактор
    * нужен редко, а стоял всегда раскрытым над таблицей товаров). По умолчанию
@@ -100,6 +104,32 @@ export function CategoriesSeo() {
       setError("Ошибка сети");
     } finally {
       setSavingId(null);
+    }
+  };
+
+  /* Task 161: скрыть/вернуть категорию одним кликом. Отправляем ТОЛЬКО
+   * is_hidden — SEO-поля контроллер не трогает (ключ не пришёл — значит
+   * не менял). После ответа перечитываем список (флаг + журнал). */
+  const toggleVisibility = async (c: AdminCategory) => {
+    setVisBusyId(c.id);
+    setError(null);
+    try {
+      const res = await fetch(`${apiUrl}/admin/categories/${c.id}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ is_hidden: (c.is_hidden ?? 0) === 1 ? 0 : 1 }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(json.error ?? `Ошибка ${res.status}`);
+        return;
+      }
+      await load();
+    } catch {
+      setError("Ошибка сети");
+    } finally {
+      setVisBusyId(null);
     }
   };
 
@@ -175,10 +205,12 @@ export function CategoriesSeo() {
           {cats.map((c) => {
             const draft = drafts[c.id] ?? { meta_title: "", meta_description: "", seo_text: "" };
             const isOpen = openId === c.id;
+            const hidden = (c.is_hidden ?? 0) === 1;
+            const emptyCat = (c.products_count ?? 0) === 0;
             return (
               <div
                 key={c.id}
-                className="rounded-lg border border-[var(--color-border)]"
+                className={`rounded-lg border border-[var(--color-border)] ${hidden ? "opacity-70" : ""}`}
                 data-testid={`categories-seo-item-${c.slug}`}
               >
                 <button
@@ -193,8 +225,47 @@ export function CategoriesSeo() {
                     <span className="ml-2 text-xs font-normal text-[var(--color-muted)]">
                       /catalog/{c.slug}
                     </span>
+                    {emptyCat && (
+                      <span
+                        data-testid={`cat-empty-badge-${c.slug}`}
+                        title="В этой категории пока нет подарков"
+                        className="ml-2 rounded-full bg-[var(--color-bg-soft)] px-2 py-0.5 text-[11px] font-normal text-[var(--color-muted)]"
+                      >
+                        нет подарков
+                      </span>
+                    )}
+                    {hidden && (
+                      <span
+                        data-testid={`cat-hidden-badge-${c.slug}`}
+                        title="Категория скрыта с витрины: плитки на главной и в фильтрах не показываются"
+                        className="ml-2 rounded-full bg-orange-100 px-2 py-0.5 text-[11px] font-normal text-orange-700"
+                      >
+                        скрыта
+                      </span>
+                    )}
                   </span>
                   <span className="flex items-center gap-2">
+                    {/* Task 161: быстрое скрытие/возврат категории одним кликом */}
+                    <span
+                      role="button"
+                      tabIndex={0}
+                      data-testid={`cat-visibility-${c.slug}`}
+                      aria-pressed={hidden}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        void toggleVisibility(c);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          void toggleVisibility(c);
+                        }
+                      }}
+                      className="cursor-pointer rounded-lg border border-[var(--color-border)] px-2.5 py-1 text-xs font-medium text-[var(--color-heading)] transition-colors hover:border-[var(--color-primary)]"
+                    >
+                      {visBusyId === c.id ? "меняем…" : hidden ? "показать" : "скрыть"}
+                    </span>
                     {savedId === c.id && (
                       <span className="text-xs font-medium text-[#2e9e5b]">Сохранено ✓</span>
                     )}

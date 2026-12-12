@@ -39,6 +39,8 @@ interface AdminCategory {
   id: number;
   slug: string;
   name: string;
+  is_hidden?: number;      // Task 161: 1 = скрыта с витрины
+  products_count?: number; // Task 161: активных товаров (бейдж в SEO-панели)
 }
 
 interface Props {
@@ -146,7 +148,10 @@ export function ProductsTable({ initialProducts, reload }: Props) {
 
   useEffect(() => {
     let cancelled = false;
-    fetch(`${apiUrl}/categories`, { cache: "no-store" })
+    /* Task 161: ПОЛНЫЙ справочник — из админ-эндпоинта (публичный
+     * /api/categories отныне не отдаёт скрытые категории, а админке
+     * они нужны: фильтр по скрытой категории и её возврат). */
+    fetch(`${apiUrl}/admin/categories`, { credentials: "include", cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
       .then((json) => {
         if (!cancelled) setCategories((json?.data as AdminCategory[]) ?? []);
@@ -635,7 +640,8 @@ export function ProductsTable({ initialProducts, reload }: Props) {
                       setPage(1);
                     }}
                     aria-pressed={category === c.slug}
-                    className={`flex flex-col items-center gap-1.5 rounded-2xl border p-2.5 text-center text-[12px] font-medium leading-tight transition-colors ${
+                    title={(c.is_hidden ?? 0) === 1 ? "Категория скрыта с витрины (тумблер в панели «SEO категорий»)" : undefined}
+                    className={`flex flex-col items-center gap-1.5 rounded-2xl border p-2.5 text-center text-[12px] font-medium leading-tight transition-colors ${(c.is_hidden ?? 0) === 1 ? "opacity-60 " : ""}${
                       category === c.slug
                         ? "border-[var(--color-primary)] bg-[var(--color-primary)] text-white"
                         : "border-[var(--color-border)] bg-[var(--color-bg-soft)] text-[var(--color-heading)] hover:border-[var(--color-primary)]"
@@ -650,6 +656,9 @@ export function ProductsTable({ initialProducts, reload }: Props) {
                       className="h-9 w-9 rounded-xl object-cover"
                     />
                     {c.name}
+                    {(c.is_hidden ?? 0) === 1 && (
+                      <span className="text-[10px] font-normal text-[var(--color-muted)]">скрыта</span>
+                    )}
                   </button>
                 ))}
               </div>

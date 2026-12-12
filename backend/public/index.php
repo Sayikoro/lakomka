@@ -282,7 +282,13 @@ $stmt->execute([$m[1]]);
     }
 
     if ($path === '/api/categories' && $method === 'GET') {
-        $rows = $pdo->query('SELECT * FROM categories ORDER BY sort_order, name')->fetchAll();
+        /* Task 161: категории, скрытые владельцем (is_hidden = 1), с витрины
+         * пропадают — плитки главной и фильтры каталога читают этот
+         * справочник. Полный список (включая скрытые) — только в админке:
+         * GET /api/admin/categories. */
+        $rows = $pdo->query(
+            'SELECT * FROM categories WHERE is_hidden = 0 ORDER BY sort_order, name'
+        )->fetchAll();
         jsonResponse(['data' => $rows]);
     }
 
