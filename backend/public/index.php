@@ -569,6 +569,11 @@ $stmt->execute([$m[1]]);
         require_once __DIR__ . '/../src/Controllers/AdminAnalyticsController.php';
         AdminAnalyticsController::summary($pdo);
     }
+    if ($path === '/api/admin/analytics/visitors' && $method === 'GET') {
+        require_once __DIR__ . '/../src/Controllers/AdminAnalyticsController.php';
+        /* Task 162: постоянные посетители (кука lk_vid) — возвраты и источники */
+        AdminAnalyticsController::visitors($pdo);
+    }
     if ($path === '/api/admin/analytics/sessions' && $method === 'GET') {
         require_once __DIR__ . '/../src/Controllers/AdminAnalyticsController.php';
         AdminAnalyticsController::sessions($pdo);

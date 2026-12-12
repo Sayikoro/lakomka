@@ -26,6 +26,12 @@
  * (счётчики движений мыши, касаний, нажатий клавиш); сервер плюс к этому
  * проверяет Accept-Language. Взвешенный балл botScore(): ≥60 — бот
  * (reason «fp:…»), 30…59 — «Подозрение» в списке посетителей.
+ *
+ * Task 162: постоянный посетитель — случайный UUID в куке lk_vid витрины.
+ * Таблица visitors копит его визиты (сколько раз заходил), просмотры,
+ * источники (referrer + UTM) и долю ботов; сессии связаны с посетителем
+ * колонкой visit_sessions.vid. Ни имени, ни почты, ни IP в куки нет —
+ * идентификатор случайный и неперсональный.
  */
 class VisitGuard
 {
@@ -425,6 +431,21 @@ class VisitGuard
         $ref = self::cleanString($body['ref'] ?? '', 300);
         $land = self::cleanString($body['land'] ?? '', 300);
 
+        /* Task 162: постоянный посетитель (кука lk_vid) и источник (UTM).
+           vid — тот же формат, что sid: латиница/цифры/_/-, 8…64. */
+        $vid = self::cleanString($body['vid'] ?? '', 64);
+        if (!preg_match('/^[A-Za-z0-9_-]{8,64}$/', $vid)) {
+            $vid = '';
+        }
+        $utmIn = is_array($body['utm'] ?? null) ? $body['utm'] : [];
+        $utm = [
+            'source'   => self::cleanString($utmIn['source'] ?? '', 100),
+            'medium'   => self::cleanString($utmIn['medium'] ?? '', 100),
+            'campaign' => self::cleanString($utmIn['campaign'] ?? '', 100),
+            'content'  => self::cleanString($utmIn['content'] ?? '', 100),
+            'term'     => self::cleanString($utmIn['term'] ?? '', 100),
+        ];
+
         /* Task 134: отпечаток браузера и счётчики человеческого ввода. */
         $envIn = is_array($body['env'] ?? null) ? $body['env'] : [];
         $sigIn = is_array($body['sig'] ?? null) ? $body['sig'] : [];
@@ -459,13 +480,17 @@ class VisitGuard
                     "INSERT INTO visit_sessions
                        (sid, ip_hash, ip_mask, user_agent, is_bot, bot_reason,
                         referrer, landing, screen, views, events, first_seen, last_seen,
-                        webdriver, mouse_moves, touches, key_downs, accept_lang, fp)
-                     VALUES (?, ?, ?, ?, ?, '', ?, ?, ?, 0, 0, ?, ?, ?, ?, ?, ?, ?, ?)"
+                        webdriver, mouse_moves, touches, key_downs, accept_lang, fp, vid)
+                     VALUES (?, ?, ?, ?, ?, '', ?, ?, ?, 0, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
                 )->execute([
                     $sid, $ipHash, $ipMask, $ua, $isBot, $ref, $land, $screen, $now, $now,
-                    $env['wd'], $env['mm'], $env['ts'], $env['kd'], $alPresent ? 1 : 0, $fpJson,
+                    $env['wd'], $env['mm'], $env['ts'], $env['kd'], $alPresent ? 1 : 0, $fpJson, $vid,
                 ]);
                 $sessionId = (int)$pdo->lastInsertId();
+                if ($vid !== '') {
+                    /* Task 162: новая сессия = новый визит постоянного посетителя */
+                    self::visitorUpsert($pdo, $vid, $ref, $utm, $ua, $ipHash, $ipMask, $isBot, $now);
+                }
                 /* $row нужен ниже (views/webdriver/first_seen) — перечитываем */
                 $stmt->execute([$sid, $ipHash]);
                 $row = $stmt->fetch() ?: $row;
@@ -505,6 +530,16 @@ class VisitGuard
             }
         }
 
+        /* Task 162: просмотры посетителя копятся поверх визитов. */
+        if ($vid !== '' && $views > 0) {
+            try {
+                $pdo->prepare('UPDATE visitors SET pageviews = pageviews + ?, last_seen = ? WHERE vid = ?')
+                    ->execute([$views, $now, $vid]);
+            } catch (Throwable $e) {
+                error_log('[visit-guard visitor pv] ' . $e->getMessage());
+            }
+        }
+
         /* ── Бот-детект v2 (Task 134): балл по отпечатку и вводу. ──
            Считается на каждом батче по накопленному состоянию сессии:
            ни один «мягкий» признак сам по себе человека ботом не делает,
@@ -537,8 +572,15 @@ class VisitGuard
         ]);
 
         if (!$isBot && $fp['score'] >= self::BOT_SCORE_THRESHOLD) {
-            $pdo->prepare('UPDATE visit_sessions SET is_bot = 1, bot_reason = ? WHERE id = ?')
-                ->execute(['fp:' . implode(',', $fp['flags']), $sessionId]);
+            /* Task 162: AND is_bot = 0 → rowCount()==1 только при первом
+               флипе — bot_visits посетителя не растёт повторно. */
+            $flip = $pdo->prepare(
+                'UPDATE visit_sessions SET is_bot = 1, bot_reason = ? WHERE id = ? AND is_bot = 0'
+            );
+            $flip->execute(['fp:' . implode(',', $fp['flags']), $sessionId]);
+            if ($flip->rowCount() === 1 && $vid !== '') {
+                self::visitorBotVisit($pdo, $vid);
+            }
         }
 
         /* Поведенческий бот-детект: ≥ 25 pageview за 2 минуты у сессии,
@@ -552,9 +594,13 @@ class VisitGuard
             );
             $recent->execute([$sessionId, date('c', time() - 120)]);
             if ((int)$recent->fetchColumn() >= 25) {
-                $pdo->prepare(
-                    "UPDATE visit_sessions SET is_bot = 1, bot_reason = 'behavior' WHERE id = ?"
-                )->execute([$sessionId]);
+                $flip = $pdo->prepare(
+                    "UPDATE visit_sessions SET is_bot = 1, bot_reason = 'behavior' WHERE id = ? AND is_bot = 0"
+                );
+                $flip->execute([$sessionId]);
+                if ($flip->rowCount() === 1 && $vid !== '') {
+                    self::visitorBotVisit($pdo, $vid);
+                }
                 $behaviorMarked = true;
             }
         }
@@ -564,9 +610,13 @@ class VisitGuard
            из очереди. ≥ 8 pageview в одном батче — бот. Причина флуда
            (behavior) сильнее — не перетираем её всплеском. */
         if (!$isBot && !$behaviorMarked && $views >= 8) {
-            $pdo->prepare(
-                "UPDATE visit_sessions SET is_bot = 1, bot_reason = 'behavior-burst' WHERE id = ?"
-            )->execute([$sessionId]);
+            $flip = $pdo->prepare(
+                "UPDATE visit_sessions SET is_bot = 1, bot_reason = 'behavior-burst' WHERE id = ? AND is_bot = 0"
+            );
+            $flip->execute([$sessionId]);
+            if ($flip->rowCount() === 1 && $vid !== '') {
+                self::visitorBotVisit($pdo, $vid);
+            }
         }
 
         /* Периодическая чистка: события 90 дней, сессии и боты — 180. */
@@ -584,6 +634,64 @@ class VisitGuard
         }
 
         jsonResponse(['ok' => true]);
+    }
+
+    /** Task 162: визит постоянного посетителя (новая сессия с vid).
+     *  UTM: пустое значение не перетирает известный источник,
+     *  непустое — обновляет его (последнее касание с источником). */
+    private static function visitorUpsert(
+        PDO $pdo,
+        string $vid,
+        string $ref,
+        array $utm,
+        string $ua,
+        string $ipHash,
+        string $ipMask,
+        int $isBot,
+        string $now
+    ): void {
+        try {
+            $pdo->prepare(
+                "INSERT INTO visitors
+                   (vid, visits, bot_visits, pageviews, first_seen, last_seen,
+                    first_referrer, last_referrer,
+                    utm_source, utm_medium, utm_campaign, utm_content, utm_term,
+                    user_agent, ip_hash, ip_mask)
+                 VALUES (?, 1, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                 ON CONFLICT(vid) DO UPDATE SET
+                    visits = visits + 1,
+                    bot_visits = bot_visits + excluded.bot_visits,
+                    last_seen = excluded.last_seen,
+                    last_referrer = excluded.last_referrer,
+                    utm_source = CASE WHEN excluded.utm_source != '' THEN excluded.utm_source ELSE utm_source END,
+                    utm_medium = CASE WHEN excluded.utm_medium != '' THEN excluded.utm_medium ELSE utm_medium END,
+                    utm_campaign = CASE WHEN excluded.utm_campaign != '' THEN excluded.utm_campaign ELSE utm_campaign END,
+                    utm_content = CASE WHEN excluded.utm_content != '' THEN excluded.utm_content ELSE utm_content END,
+                    utm_term = CASE WHEN excluded.utm_term != '' THEN excluded.utm_term ELSE utm_term END,
+                    user_agent = excluded.user_agent,
+                    ip_hash = excluded.ip_hash,
+                    ip_mask = excluded.ip_mask"
+            )->execute([
+                $vid, $isBot, $now, $now, $ref, $ref,
+                $utm['source'], $utm['medium'], $utm['campaign'], $utm['content'], $utm['term'],
+                $ua, $ipHash, $ipMask,
+            ]);
+        } catch (Throwable $e) {
+            /* Миграция 011 ещё не применилась / гонка воркеров — визит
+               остаётся только в visit_sessions, витрина не роняется. */
+            error_log('[visit-guard visitor] ' . $e->getMessage());
+        }
+    }
+
+    /** Task 162: сессия посетителя помечена ботом (UA/поведение/отпечаток). */
+    private static function visitorBotVisit(PDO $pdo, string $vid): void
+    {
+        try {
+            $pdo->prepare('UPDATE visitors SET bot_visits = bot_visits + 1 WHERE vid = ?')
+                ->execute([$vid]);
+        } catch (Throwable $e) {
+            error_log('[visit-guard visitor bot] ' . $e->getMessage());
+        }
     }
 
     /** Строка из запроса: обрезать и убрать управляющие символы. */

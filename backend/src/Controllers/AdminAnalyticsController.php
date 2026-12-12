@@ -79,6 +79,29 @@ class AdminAnalyticsController
             $suspected = 0;
         }
 
+        /* Task 162: постоянные посетители (кука lk_vid) за период.
+           Человек = хотя бы один не-бот визит (bot_visits < visits). */
+        $visitors = ['total' => 0, 'humans' => 0, 'bots' => 0, 'returned' => 0];
+        try {
+            $v = $pdo->prepare(
+                "SELECT COUNT(*) total,
+                        SUM(CASE WHEN bot_visits >= visits THEN 1 ELSE 0 END) bots,
+                        SUM(CASE WHEN bot_visits < visits THEN 1 ELSE 0 END) humans,
+                        SUM(CASE WHEN visits > 1 THEN 1 ELSE 0 END) returned
+                 FROM visitors WHERE last_seen >= ? AND last_seen <= ?"
+            );
+            $v->execute([$cutoff, $upper]);
+            $vrow = $v->fetch() ?: [];
+            $visitors = [
+                'total' => (int)($vrow['total'] ?? 0),
+                'humans' => (int)($vrow['humans'] ?? 0),
+                'bots' => (int)($vrow['bots'] ?? 0),
+                'returned' => (int)($vrow['returned'] ?? 0),
+            ];
+        } catch (Throwable $err) {
+            error_log('[analytics visitors] ' . $err->getMessage());
+        }
+
         jsonResponse(['data' => [
             'days' => $range['days'],
             'from' => $_GET['from'] ?? null,
@@ -101,9 +124,11 @@ class AdminAnalyticsController
                 'events' => (int)$e2->fetchColumn(),
             ],
             'blocked_ips' => $blocked,
+            'visitors' => $visitors,
             'gifts' => self::topGifts($pdo, $cutoff, $upper),
             'pages' => self::topPages($pdo, $cutoff, $upper),
             'sources' => self::sources($pdo, $cutoff, $upper),
+            'utm_sources' => self::utmSources($pdo, $cutoff, $upper),
         ]]);
     }
 
@@ -265,6 +290,37 @@ class AdminAnalyticsController
         return $out;
     }
 
+    /** Task 162: UTM-метки постоянных посетителей (кука lk_vid) за период —
+     *  «детально откуда заходили»: campaign/объявления и их визиты. */
+    private static function utmSources(PDO $pdo, string $cutoff, string $upper): array
+    {
+        try {
+            $stmt = $pdo->prepare(
+                "SELECT utm_source source, utm_medium medium, utm_campaign campaign,
+                        COUNT(*) visitors, SUM(visits) visits
+                 FROM visitors
+                 WHERE utm_source != '' AND last_seen >= ? AND last_seen <= ?
+                 GROUP BY utm_source, utm_medium, utm_campaign
+                 ORDER BY visits DESC LIMIT 10"
+            );
+            $stmt->execute([$cutoff, $upper]);
+            $out = [];
+            foreach ($stmt->fetchAll() ?: [] as $r) {
+                $out[] = [
+                    'source' => (string)$r['source'],
+                    'medium' => (string)$r['medium'],
+                    'campaign' => (string)$r['campaign'],
+                    'visitors' => (int)$r['visitors'],
+                    'visits' => (int)$r['visits'],
+                ];
+            }
+            return $out;
+        } catch (Throwable $err) {
+            error_log('[analytics utm] ' . $err->getMessage());
+            return [];
+        }
+    }
+
     /* ========================== СЕССИИ ============================== */
 
     /** GET /api/admin/analytics/sessions?days=7&bot=all|bot|human|blocked&limit=60[&from&to] */
@@ -301,6 +357,57 @@ class AdminAnalyticsController
         $stmt->execute($params);
 
         jsonResponse(['data' => ['items' => $stmt->fetchAll() ?: []]]);
+    }
+
+    /** GET /api/admin/analytics/visitors?days=7&bot=all|human|bot&page=1&per_page=20
+     *  Task 162: постоянные посетители (кука lk_vid) — сколько раз заходил,
+     *  человек или бот, откуда. Пагинация по страницам. */
+    public static function visitors(PDO $pdo): void
+    {
+        Auth::requireAuth();
+        $range = self::rangeParam();
+        $bot = (string)($_GET['bot'] ?? 'all');
+        $page = max(1, (int)($_GET['page'] ?? 1));
+        $perPage = (int)($_GET['per_page'] ?? 20);
+        if ($perPage < 1 || $perPage > 100) {
+            $perPage = 20;
+        }
+
+        $where = ['last_seen >= ?', 'last_seen <= ?'];
+        $params = [$range['from'], $range['to']];
+        if ($bot === 'bot') {
+            $where[] = 'bot_visits >= visits';
+        } elseif ($bot === 'human') {
+            $where[] = 'bot_visits < visits';
+        }
+        $whereSql = implode(' AND ', $where);
+
+        $st = $pdo->prepare("SELECT COUNT(*) FROM visitors WHERE $whereSql");
+        $st->execute($params);
+        $total = (int)$st->fetchColumn();
+        $pages = max(1, (int)ceil($total / $perPage));
+        if ($page > $pages) {
+            $page = $pages;
+        }
+        $offset = ($page - 1) * $perPage;
+
+        $stmt = $pdo->prepare(
+            "SELECT vid, visits, bot_visits, pageviews, first_seen, last_seen,
+                    first_referrer, last_referrer,
+                    utm_source, utm_medium, utm_campaign, utm_content, utm_term,
+                    user_agent
+             FROM visitors WHERE $whereSql
+             ORDER BY last_seen DESC
+             LIMIT $perPage OFFSET $offset"
+        );
+        $stmt->execute($params);
+
+        jsonResponse(['data' => [
+            'items' => $stmt->fetchAll() ?: [],
+            'page' => $page,
+            'pages' => $pages,
+            'total' => $total,
+        ]]);
     }
 
     /** GET /api/admin/analytics/sessions/{id}/events?limit=300 — таймлайн визита. */

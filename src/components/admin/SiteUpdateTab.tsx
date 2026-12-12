@@ -554,7 +554,11 @@ export function SiteUpdateTab() {
               </p>
             )}
             {gh.stale && (
-              <p className="mt-3 text-xs text-amber-700">{gh.warning}</p>
+              /* Task 162: предупреждение заметнее — на общем хостинге из-за
+                 лимитов GitHub сайт раньше молча показывал устаревший кеш */
+              <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+                {gh.warning}
+              </div>
             )}
             {!gh.stale && gh.cached && (
               <p className="mt-3 text-xs text-[var(--color-muted)]">результат из кеша (до 60 с)</p>

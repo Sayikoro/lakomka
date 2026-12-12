@@ -59,6 +59,37 @@ interface SourceRow {
   source: string;
   sessions: number;
 }
+
+/* Task 162: UTM-метки постоянных посетителей — детально откуда заходили */
+interface UtmSourceRow {
+  source: string;
+  medium: string;
+  campaign: string;
+  visitors: number;
+  visits: number;
+}
+
+/* Task 162: постоянный посетитель (кука lk_vid на 400 дней) */
+interface VisitorRow {
+  vid: string;
+  visits: number;
+  bot_visits: number;
+  pageviews: number;
+  first_seen: string;
+  last_seen: string;
+  first_referrer: string;
+  last_referrer: string;
+  utm_source: string;
+  utm_medium: string;
+  utm_campaign: string;
+  user_agent: string;
+}
+interface VisitorsSummary {
+  total: number;
+  humans: number;
+  bots: number;
+  returned: number;
+}
 interface SessionRow {
   id: number;
   sid: string;
@@ -113,9 +144,11 @@ interface Summary {
   period: Period;
   today: Today;
   blocked_ips: number;
+  visitors: VisitorsSummary | null;
   gifts: GiftRow[];
   pages: PageRow[];
   sources: SourceRow[];
+  utm_sources: UtmSourceRow[];
 }
 
 const EVENT_LABELS: Record<string, string> = {
@@ -234,19 +267,33 @@ export default function AdminAnalyticsPage() {
   const [loading, setLoading] = useState(true);
   const [isSuper, setIsSuper] = useState(false);
 
+  /* Task 162: постоянные посетители (кука lk_vid) */
+  const [visitorRows, setVisitorRows] = useState<VisitorRow[]>([]);
+  const [visitorFilter, setVisitorFilter] = useState<"all" | "human" | "bot">("all");
+  const [visitorPage, setVisitorPage] = useState(1);
+  const [visitorPages, setVisitorPages] = useState(1);
+  const [visitorTotal, setVisitorTotal] = useState(0);
+  const [visitorsLoading, setVisitorsLoading] = useState(true);
+
   /* Таймлайн визита */
   const [timelineSession, setTimelineSession] = useState<SessionRow | null>(null);
   const [timeline, setTimeline] = useState<TimelineEvent[] | null>(null);
   const [timelineLoading, setTimelineLoading] = useState(false);
 
+  /* Task 152/162: строка периода для всех запросов аналитики */
+  const periodQuery = useCallback(
+    () =>
+      custom.from || custom.to
+        ? `from=${encodeURIComponent(custom.from)}&to=${encodeURIComponent(custom.to)}`
+        : `days=${days}`,
+    [custom, days],
+  );
+
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
     /* Task 152: произвольный период перекрывает кнопки «Сегодня/3/7/30 дн. */
-    const periodQS =
-      custom.from || custom.to
-        ? `from=${encodeURIComponent(custom.from)}&to=${encodeURIComponent(custom.to)}`
-        : `days=${days}`;
+    const periodQS = periodQuery();
     try {
       const [sRes, sesRes, bRes, blRes, dRes] = await Promise.all([
         fetch(`${apiUrl}/admin/analytics/summary?${periodQS}`, {
@@ -290,13 +337,39 @@ export default function AdminAnalyticsPage() {
     } finally {
       setLoading(false);
     }
-  }, [apiUrl, days, sessionFilter, custom]);
+  }, [apiUrl, periodQuery, sessionFilter]);
 
   useEffect(() => {
     /* Микротаск: setLoading(true) внутри load() синхронно дёргает setState —
        react-hooks v6 требует отложить вызов из эффекта (как в orders-page). */
     void Promise.resolve().then(() => load());
   }, [load]);
+
+  /* Task 162: постоянные посетители — отдельный запрос, чтобы пагинация
+     и фильтр человек/бот не перезагружали всю сводку */
+  const loadVisitors = useCallback(async () => {
+    setVisitorsLoading(true);
+    try {
+      const res = await fetch(
+        `${apiUrl}/admin/analytics/visitors?${periodQuery()}&bot=${visitorFilter}&page=${visitorPage}&per_page=20`,
+        { credentials: "include", cache: "no-store" },
+      );
+      if (!res.ok) throw new Error(`Ошибка ${res.status}`);
+      const json = await res.json();
+      const d = json.data as { items: VisitorRow[]; page: number; pages: number; total: number };
+      setVisitorRows(d.items ?? []);
+      setVisitorPages(d.pages ?? 1);
+      setVisitorTotal(d.total ?? 0);
+    } catch {
+      setVisitorRows([]);
+    } finally {
+      setVisitorsLoading(false);
+    }
+  }, [apiUrl, periodQuery, visitorFilter, visitorPage]);
+
+  useEffect(() => {
+    void Promise.resolve().then(() => loadVisitors());
+  }, [loadVisitors]);
 
   /* Роль — для кнопки очистки */
   useEffect(() => {
@@ -524,8 +597,8 @@ export default function AdminAnalyticsPage() {
 
       {summary && p && (
         <>
-          {/* Сводка */}
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+          {/* Сводка (Task 162: + постоянные посетители и возвраты) */}
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <Card
               label="Сессии"
               value={fmtNum(p.sessions)}
@@ -547,6 +620,16 @@ export default function AdminAnalyticsPage() {
               label="Клики"
               value={fmtNum(p.clicks)}
               hint={`всего событий: ${fmtNum(p.events)}`}
+            />
+            <Card
+              label="Посетители (куки)"
+              value={fmtNum(summary.visitors?.total ?? 0)}
+              hint={`люди: ${fmtNum(summary.visitors?.humans ?? 0)} · боты: ${fmtNum(summary.visitors?.bots ?? 0)}`}
+            />
+            <Card
+              label="Вернулись снова"
+              value={fmtNum(summary.visitors?.returned ?? 0)}
+              hint="заходили больше одного раза"
             />
           </div>
 
@@ -731,6 +814,33 @@ export default function AdminAnalyticsPage() {
                   ))}
                 </ul>
               )}
+              {summary.utm_sources.length > 0 && (
+                <div className="border-t border-[var(--color-border)] px-4 py-3">
+                  <h3 className="text-[13px] font-semibold text-[var(--color-heading)]">
+                    UTM-метки — детально откуда
+                  </h3>
+                  <ul className="mt-2 space-y-1" data-testid="analytics-utm-sources">
+                    {summary.utm_sources.map((u, i) => (
+                      <li
+                        key={`${u.source}-${u.medium}-${u.campaign}-${i}`}
+                        className="flex items-center justify-between gap-2 text-sm"
+                      >
+                        <span
+                          className="truncate text-[var(--color-body)]"
+                          title={`${u.source} / ${u.medium} / ${u.campaign}`}
+                        >
+                          {u.source}
+                          {u.medium && <span className="text-[var(--color-muted)]"> · {u.medium}</span>}
+                          {u.campaign && <span className="text-[var(--color-muted)]"> · {u.campaign}</span>}
+                        </span>
+                        <span className="ml-3 shrink-0 font-medium text-[var(--color-heading)]">
+                          {fmtNum(u.visits)} виз. / {fmtNum(u.visitors)} чел.
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
             </section>
           </div>
         </>
@@ -859,6 +969,139 @@ export default function AdminAnalyticsPage() {
             </table>
           </div>
         )}
+      </section>
+
+      {/* Task 162: постоянные посетители (кука lk_vid) */}
+      <section className="rounded-[14px] border border-[var(--color-border)] bg-[var(--color-card)]">
+        <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--color-border)] px-4 py-3">
+          <div>
+            <h2 className="text-[15px] font-semibold text-[var(--color-heading)]">
+              Постоянные посетители
+            </h2>
+            <p className="text-xs text-[var(--color-muted)]">
+              Кука lk_vid на 400 дней: сколько раз заходил, человек или бот, откуда пришёл
+            </p>
+          </div>
+          <div
+            className="flex gap-1 rounded-[var(--radius-btn)] border border-[var(--color-border)] p-0.5"
+            data-testid="analytics-visitor-filter"
+          >
+            {([
+              ["all", "Все"],
+              ["human", "Люди"],
+              ["bot", "Боты"],
+            ] as const).map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                onClick={() => {
+                  setVisitorFilter(value);
+                  setVisitorPage(1);
+                }}
+                className={`rounded-[calc(var(--radius-btn)-2px)] px-3 py-1 text-xs font-medium transition-colors ${
+                  visitorFilter === value
+                    ? "bg-[var(--color-primary)] text-white"
+                    : "text-[var(--color-body)] hover:bg-[var(--color-bg-soft)]"
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </header>
+        {visitorsLoading ? (
+          <p className="animate-pulse px-4 py-6 text-sm text-[var(--color-muted)]">Загрузка…</p>
+        ) : visitorRows.length === 0 ? (
+          <p className="px-4 py-6 text-sm text-[var(--color-muted)]">
+            Пока нет посетителей с кукой lk_vid — они появятся после первых заходов на витрину.
+          </p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table data-testid="analytics-visitors" className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-[var(--color-border)] text-left text-xs uppercase tracking-wide text-[var(--color-muted)]">
+                  <th className="px-4 py-2 font-medium">ID</th>
+                  <th className="px-4 py-2 text-right font-medium">Визиты</th>
+                  <th className="px-4 py-2 text-right font-medium">Из них ботов</th>
+                  <th className="px-4 py-2 text-right font-medium">Страниц</th>
+                  <th className="px-4 py-2 font-medium">Первый / последний заход</th>
+                  <th className="px-4 py-2 font-medium">Источник</th>
+                  <th className="px-4 py-2 font-medium">UTM</th>
+                  <th className="px-4 py-2 font-medium">Браузер</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--color-border)]">
+                {visitorRows.map((v) => {
+                  const isBot = v.bot_visits >= v.visits;
+                  return (
+                    <tr key={v.vid} className={isBot ? "bg-red-50/40" : ""}>
+                      <td className="px-4 py-2 font-mono text-xs" title={v.vid}>
+                        {v.vid.slice(0, 8)}…
+                      </td>
+                      <td className="px-4 py-2 text-right font-medium">{fmtNum(v.visits)}</td>
+                      <td className="px-4 py-2 text-right">
+                        {v.bot_visits > 0 ? (
+                          <span className="rounded-full bg-red-100 px-2 py-0.5 text-xs text-red-700">
+                            {fmtNum(v.bot_visits)}
+                          </span>
+                        ) : (
+                          <span className="text-[var(--color-muted)]">—</span>
+                        )}
+                      </td>
+                      <td className="px-4 py-2 text-right">{fmtNum(v.pageviews)}</td>
+                      <td className="px-4 py-2 text-xs text-[var(--color-muted)]">
+                        {fmtTime(v.first_seen)} · {fmtTime(v.last_seen)}
+                      </td>
+                      <td className="max-w-[160px] truncate px-4 py-2 text-xs" title={v.last_referrer}>
+                        {v.last_referrer ? hostOf(v.last_referrer) || "—" : "Прямой заход"}
+                      </td>
+                      <td className="px-4 py-2 text-xs">
+                        {v.utm_source ? (
+                          <span title={`${v.utm_source} / ${v.utm_medium} / ${v.utm_campaign}`}>
+                            {v.utm_source}
+                          </span>
+                        ) : (
+                          <span className="text-[var(--color-muted)]">—</span>
+                        )}
+                      </td>
+                      <td
+                        className="max-w-[220px] truncate px-4 py-2 text-xs text-[var(--color-muted)]"
+                        title={v.user_agent}
+                      >
+                        {shortUa(v.user_agent, 48)}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+        <footer className="flex items-center justify-between gap-3 border-t border-[var(--color-border)] px-4 py-3">
+          <span className="text-xs text-[var(--color-muted)]">
+            Всего: {fmtNum(visitorTotal)} · страница {fmtNum(visitorPage)} из {fmtNum(visitorPages)}
+          </span>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              data-testid="analytics-visitors-prev"
+              disabled={visitorPage <= 1}
+              onClick={() => setVisitorPage((p) => Math.max(1, p - 1))}
+              className="rounded-lg border border-[var(--color-border)] px-3 py-1 text-xs disabled:opacity-40"
+            >
+              ‹ Назад
+            </button>
+            <button
+              type="button"
+              data-testid="analytics-visitors-next"
+              disabled={visitorPage >= visitorPages}
+              onClick={() => setVisitorPage((p) => Math.min(visitorPages, p + 1))}
+              className="rounded-lg border border-[var(--color-border)] px-3 py-1 text-xs disabled:opacity-40"
+            >
+              Вперёд ›
+            </button>
+          </div>
+        </footer>
       </section>
 
       {/* Боты и краулеры */}

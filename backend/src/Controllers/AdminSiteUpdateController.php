@@ -658,9 +658,12 @@ class AdminSiteUpdateController
     /* ============================================================
        ОБНОВЛЕНИЕ С GITHUB (релизы репозитория Sayikoro/lakomka)
        Кнопка «Проверить обновления (ГИТ)» — в админке и на /update.
-       Проверка: api.github.com/releases/latest (кеш 60 с; при сбое
-       API отдаётся устаревший кеш с пометкой). Версия берётся из тега
-       релиза (v<версия>), размер файла — из contents API.
+       Проверка (Task 162): БЕЗ api.github.com в критическом пути —
+       версия из 302-редиректа github.com/…/releases/latest, размер
+       файла — HEAD raw-ссылки на zip в дереве тега (анонимный лимит
+       API 60/час на общем IP хостинга заставлял сайт показывать
+       «Обновлений нет»); API с токеном только обогащает заметками,
+       при сбое API отдаётся устаревший кеш с пометкой.
        ZIP обновления живёт В ДЕРЕВЕ тега: updates/lakomka-update-<версия>.zip.
        Скачивание — напрямую github.com/…/raw/<tag>/updates/<asset>, МИМО API
        (без rate-limit); резервный путь — tar.gz тега с codeload.github.com
@@ -763,16 +766,70 @@ class AdminSiteUpdateController
         return null;
     }
 
-    /** Размер файла updates/<name> в дереве тега (contents API) или null. */
-    private static function ghFileInfo(string $tag, string $assetName): ?array
+    /** Task 162: последний тег релиза БЕЗ API и его лимитов — по 302-редиректу
+     *  github.com/<repo>/releases/latest → …/releases/tag/v<версия>.
+     *  На общих хостингах анонимный лимит api.github.com (60/час на IP)
+     *  исчерпан почти всегда — из-за этого сайт показывал «Обновлений нет». */
+    private static function ghLatestTagViaRedirect(?string &$err = ''): ?string
     {
-        $url = 'https://api.github.com/repos/' . self::GH_REPO . '/contents/updates/'
-            . rawurlencode($assetName) . '?ref=' . rawurlencode($tag);
-        [$code, $body] = self::ghApiGet($url);
-        if ($code !== 200) return null;
-        $j = json_decode($body, true);
-        if (!is_array($j) || !isset($j['size'])) return null;
-        return ['size' => (int)$j['size']];
+        $err = '';
+        if (!function_exists('curl_init')) {
+            $err = 'curl недоступен';
+            return null;
+        }
+        $ch = curl_init('https://github.com/' . self::GH_REPO . '/releases/latest');
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_CONNECTTIMEOUT => 10,
+            CURLOPT_TIMEOUT        => 15,
+            CURLOPT_USERAGENT      => 'lakomka-updater/1.0',
+            CURLOPT_FOLLOWLOCATION => false,
+            CURLOPT_HEADER         => true,
+            CURLOPT_NOBODY         => true,
+        ]);
+        $head = curl_exec($ch);
+        $errno = curl_errno($ch);
+        $errmsg = curl_error($ch);
+        curl_close($ch);
+        if ($head === false || $errno !== 0) {
+            $err = $errmsg !== '' ? $errmsg : 'сбой curl #' . $errno;
+            return null;
+        }
+        if (preg_match('/^location:\s*(\S+)/mi', (string)$head, $m)) {
+            /* Разделитель ~ (не #): внутри класса есть # — с # паттерн
+               рвётся на «Unknown modifier» (поймано живым тестом 162). */
+            if (preg_match('~releases/tag/([^/?&]+)$~', trim($m[1]), $tm)) {
+                return urldecode($tm[1]);
+            }
+            $err = 'неожиданный Location: ' . $m[1];
+            return null;
+        }
+        $err = 'нет Location в ответе (релизов нет или страница недоступна)';
+        return null;
+    }
+
+    /** Task 162: размер zip-обновления в дереве тега БЕЗ API — HEAD
+     *  raw-ссылки (Content-Length после редиректа на raw.githubusercontent). */
+    private static function ghRawFileSize(string $tag, string $assetName): ?int
+    {
+        if (!function_exists('curl_init')) return null;
+        $url = 'https://github.com/' . self::GH_REPO . '/raw/'
+            . rawurlencode($tag) . '/updates/' . rawurlencode($assetName);
+        $ch = curl_init($url);
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_CONNECTTIMEOUT => 10,
+            CURLOPT_TIMEOUT        => 20,
+            CURLOPT_USERAGENT      => 'lakomka-updater/1.0',
+            CURLOPT_FOLLOWLOCATION => true,
+            CURLOPT_NOBODY         => true,
+        ]);
+        curl_exec($ch);
+        $code = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+        $size = (int)curl_getinfo($ch, CURLINFO_CONTENT_LENGTH_DOWNLOAD_T);
+        curl_close($ch);
+        if ($code !== 200 || $size <= 0) return null;
+        return $size;
     }
 
     /**
@@ -805,9 +862,45 @@ class AdminSiteUpdateController
             jsonResponse(['data' => ['cached' => true, 'stale' => false] + $cached['payload'] + $base]);
         }
 
+        /* Task 162: проверка БЕЗ api.github.com в критическом пути.
+           Анонимный лимит API — 60 запросов/час на IP; на общих хостингах
+           он исчерпан почти всегда, проверка падала и сайт показывал
+           устаревший кеш «Обновлений нет». Теперь версия берётся из
+           302-редиректа github.com/…/releases/latest (без лимитов),
+           размер файла — HEAD raw-ссылки на zip в дереве тега; API
+           (с токеном, если он есть) только обогащает ответ заметками. */
         [$code, $body, $hdr] = self::ghApiGet('https://api.github.com/repos/' . self::GH_REPO . '/releases/latest');
-        if ($code === 0) {
-            $err = (string)($hdr['error'] ?? 'нет соединения');
+        $release = null;
+        if ($code === 200) {
+            $decoded = json_decode($body, true);
+            if (is_array($decoded)) {
+                $release = $decoded;
+            }
+        }
+
+        $tag = is_array($release) ? (string)($release['tag_name'] ?? '') : '';
+        $via = 'api';
+        $redirectErr = '';
+        if ($tag === '') {
+            $tag = (string)self::ghLatestTagViaRedirect($redirectErr);
+            $via = 'redirect';
+        }
+
+        if ($tag === '') {
+            /* Последний релиз не удалось узнать ни через API, ни через редирект. */
+            if ($code === 404) {
+                $noReleases = ['cached' => false, 'stale' => false, 'release' => null, 'asset' => null,
+                    'update_available' => false, 'message' => 'На GitHub ещё нет релизов.'] + $base;
+                @file_put_contents($cacheFile, json_encode(['saved_at' => time(), 'payload' => $noReleases], JSON_UNESCAPED_UNICODE));
+                jsonResponse(['data' => $noReleases]);
+            }
+            $err = trim((string)($hdr['error'] ?? ''));
+            if ($err === '') {
+                $err = 'API ответил ' . $code;
+            }
+            if ($redirectErr !== '') {
+                $err .= '; проверка по redirect тоже не удалась: ' . $redirectErr;
+            }
             $stale = is_array($cached) && isset($cached['payload']);
             if ($stale) {
                 jsonResponse(['data' => ['cached' => true, 'stale' => true,
@@ -815,47 +908,27 @@ class AdminSiteUpdateController
             }
             jsonResponse(['error' => 'GitHub недоступен с сервера (' . $err . '). Проверьте исходящие соединения хостинга.'], 502);
         }
-        if ($code === 403) {
-            $stale = is_array($cached) && isset($cached['payload']);
-            if ($stale) {
-                jsonResponse(['data' => ['cached' => true, 'stale' => true,
-                    'warning' => 'Лимит запросов к GitHub исчерпан — показан результат прошлой проверки.'] + $cached['payload'] + $base]);
-            }
-            jsonResponse(['error' => 'GitHub ограничил количество запросов с вашего сервера (лимит API). Попробуйте через несколько минут.'], 502);
-        }
-        if ($code === 404) {
-            $noReleases = ['cached' => false, 'stale' => false, 'release' => null, 'asset' => null,
-                'update_available' => false, 'message' => 'На GitHub ещё нет релизов.'] + $base;
-            @file_put_contents($cacheFile, json_encode(['saved_at' => time(), 'payload' => $noReleases], JSON_UNESCAPED_UNICODE));
-            jsonResponse(['data' => $noReleases]);
-        }
-        if ($code !== 200) {
-            jsonResponse(['error' => 'GitHub ответил ' . $code . ' на запрос релиза.'], 502);
-        }
 
-        $release = json_decode($body, true);
-        if (!is_array($release)) {
-            jsonResponse(['error' => 'GitHub вернул неожиданный ответ.'], 502);
-        }
-
-        $asset = self::ghUpdateAsset($release);
-        if ($asset === null && preg_match('/^v([0-9A-Za-z._\-]+)$/', (string)($release['tag_name'] ?? ''), $tm)) {
-            // ZIP обновления живёт в дереве тега: updates/lakomka-update-<версия>.zip
-            $tagVersion = $tm[1];
+        $asset = is_array($release) ? self::ghUpdateAsset($release) : null;
+        $tagVersion = preg_match('/^v([0-9A-Za-z._\-]+)$/', $tag, $tm) ? $tm[1] : '';
+        if ($asset === null && $tagVersion !== '') {
+            // ZIP обновления живёт в дереве тега: updates/lakomka-update-<версия>.zip;
+            // размер — HEAD raw-ссылки (без API и без лимитов).
             $assetName = 'lakomka-update-' . $tagVersion . '.zip';
-            $info = self::ghFileInfo((string)$release['tag_name'], $assetName);
-            $asset = $info === null ? null : [
+            $size = self::ghRawFileSize($tag, $assetName);
+            $asset = $size === null ? null : [
                 'name'    => $assetName,
                 'version' => $tagVersion,
-                'size'    => $info['size'],
+                'size'    => $size,
                 'sha256'  => null,
             ];
         }
         $data = [
             'cached' => false,
             'stale'  => false,
+            'via'    => $via,
             'release' => [
-                'tag'          => (string)($release['tag_name'] ?? ''),
+                'tag'          => $tag,
                 'name'         => (string)($release['name'] ?? ''),
                 'published_at' => $release['published_at'] ?? null,
                 'html_url'     => (string)($release['html_url'] ?? ''),
