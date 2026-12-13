@@ -574,6 +574,11 @@ $stmt->execute([$m[1]]);
         /* Task 162: постоянные посетители (кука lk_vid) — возвраты и источники */
         AdminAnalyticsController::visitors($pdo);
     }
+    if (preg_match('#^/api/admin/analytics/visitors/([A-Za-z0-9_-]{8,64})$#', $path, $m) && $method === 'GET') {
+        require_once __DIR__ . '/../src/Controllers/AdminAnalyticsController.php';
+        /* Task 162: карточка посетителя — профиль + все визиты + таймлайн */
+        AdminAnalyticsController::visitorDetail($pdo, (string)$m[1]);
+    }
     if ($path === '/api/admin/analytics/sessions' && $method === 'GET') {
         require_once __DIR__ . '/../src/Controllers/AdminAnalyticsController.php';
         AdminAnalyticsController::sessions($pdo);

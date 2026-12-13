@@ -8,6 +8,8 @@
  * D) Админка /admin/analytics: карточки «Посетители (куки)»/«Вернулись снова»,
  *    таблица «Постоянные посетители» с человеком (visits=2, utm e2e162)
  *    и ботом, фильтр «Боты», UTM-блок с e2e162.
+ * E) КАРТОЧКА ПОСЕТИТЕЛЯ: клик по строке «Постоянные посетители» →
+ *    модалка с vid, статусом, UTM, техникой и таймлайном обоих визитов.
  * Запуск: node scripts/task162-e2e.cjs http://127.0.0.1:8099
  */
 const { chromium } = require("playwright");
@@ -160,6 +162,49 @@ async function waitCollect(page) {
   (await hp.getByText("Вернулись снова", { exact: false }).count()) > 0
     ? ok("сводка: карточка «Вернулись снова» на месте")
     : bad("сводка: карточки «Вернулись снова» нет");
+
+  /* ── E. Карточка посетителя: клик по строке → модалка со всем поведением ── */
+  await hp.click('[data-testid="analytics-visitors"] [data-testid="analytics-visitors-row"]:has-text("t162e-hu")');
+  await hp
+    .waitForSelector('[data-testid="analytics-visitor-card"]', { timeout: 10000 })
+    .then(() => ok("карточка: клик по строке посетителя открыл модалку"))
+    .catch(() => bad("карточка: модалка по клику не открылась"));
+
+  const vidShown = await hp.textContent('[data-testid="analytics-visitor-card-vid"]').catch(() => "");
+  vidShown && vidShown.includes("t162e-human-01")
+    ? ok("карточка: vid посетителя показан целиком")
+    : bad(`карточка: vid не тот (${vidShown})`);
+
+  await hp
+    .waitForSelector('[data-testid="analytics-visitor-card-timeline"]', { timeout: 10000 })
+    .then(() => ok("карточка: таймлайн всех визитов отрисован"))
+    .catch(() => bad("карточка: таймлайна нет"));
+
+  const cardText = await hp.textContent('[data-testid="analytics-visitor-card"]').catch(() => "");
+  cardText.includes("Визит 1 из 2")
+    ? ok("карточка: два визита человека сгруппированы («Визит 1 из 2»)")
+    : bad("карточка: визиты не сгруппированы по 2");
+  cardText.includes("Визит 2 из 2")
+    ? ok("карточка: показан и второй визит")
+    : bad("карточка: второго визита нет");
+  cardText.includes("e2e162")
+    ? ok("карточка: UTM-метка e2e162 видна в источниках")
+    : bad("карточка: UTM e2e162 потерялся");
+  cardText.includes("Человек")
+    ? ok("карточка: статус «Человек» показан")
+    : bad("карточка: нет статуса человека");
+  cardText.includes("Техника и отпечаток")
+    ? ok("карточка: блок «Техника и отпечаток» на месте")
+    : bad("карточка: нет блока техники");
+  (await hp.locator('[data-testid="analytics-visitor-card-timeline"] li').count()) >= 2
+    ? ok("карточка: события таймлайна (страницы) видны по визитам")
+    : bad("карточка: событий в таймлайне < 2");
+
+  /* Закрытие карточки */
+  await hp.click('[data-testid="analytics-visitor-card"] [aria-label="Закрыть карточку"]');
+  (await hp.locator('[data-testid="analytics-visitor-card"]').count()) === 0
+    ? ok("карточка: закрывается крестиком")
+    : bad("карточка: не закрылась");
 
   await browser.close();
   console.log(fails === 0 ? "ALL_GREEN" : `FAILED:${fails}`);

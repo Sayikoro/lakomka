@@ -410,6 +410,95 @@ class AdminAnalyticsController
         ]]);
     }
 
+    /* ====================== КАРТОЧКА ПОСЕТИТЕЛЯ ====================== */
+
+    /** GET /api/admin/analytics/visitors/{vid} — карточка постоянного
+     *  посетителя (Task 162): весь профиль из visitors + все его визиты
+     *  (visit_sessions.vid) + полный таймлайн событий всех визитов +
+     *  агрегаты (страницы, типы событий). Ничего не вычисляем заново —
+     *  показываем ровно то, что уже собрано. */
+    public static function visitorDetail(PDO $pdo, string $vid): void
+    {
+        Auth::requireAuth();
+        if (preg_match('/^[A-Za-z0-9_-]{8,64}$/', $vid) !== 1) {
+            jsonResponse(['error' => 'Некорректный идентификатор посетителя'], 422);
+        }
+
+        $st = $pdo->prepare('SELECT * FROM visitors WHERE vid = ?');
+        $st->execute([$vid]);
+        $visitor = $st->fetch();
+        if ($visitor === false) {
+            jsonResponse(['error' => 'Посетитель не найден'], 404);
+        }
+        /* Счётчики — целыми (в некоторых сборках PDO приходят строками) */
+        foreach (['visits', 'bot_visits', 'pageviews'] as $k) {
+            if (isset($visitor[$k])) {
+                $visitor[$k] = (int)$visitor[$k];
+            }
+        }
+
+        /* Все визиты (сессии) посетителя — со всем, что на них накоплено:
+           бот-детект, отпечаток, счётчики ввода, экран, IP-маска. */
+        $sess = $pdo->prepare(
+            "SELECT id, sid, ip_hash, ip_mask, user_agent, is_bot, bot_reason, blocked,
+                    referrer, landing, screen, views, events, first_seen, last_seen,
+                    bot_score, webdriver, mouse_moves, touches, key_downs, no_input,
+                    accept_lang, fp
+             FROM visit_sessions WHERE vid = ?
+             ORDER BY first_seen ASC, id ASC LIMIT 200"
+        );
+        $sess->execute([$vid]);
+        $sessions = $sess->fetchAll() ?: [];
+
+        /* Таймлайн: события всех визитов по порядку + агрегаты по путям
+           и типам событий (для блоков «страницы» и «поведение»). */
+        $timeline = [];
+        $pages = [];
+        $types = [];
+        $ids = array_map(static fn ($r) => (int)$r['id'], $sessions);
+        if ($ids !== []) {
+            $ph = implode(',', array_fill(0, count($ids), '?'));
+            $ev = $pdo->prepare(
+                "SELECT session_id, type, path, gift_slug, gift_name, meta, created_at
+                 FROM visit_events WHERE session_id IN ($ph) ORDER BY id ASC LIMIT 1000"
+            );
+            $ev->execute($ids);
+            foreach ($ev->fetchAll() ?: [] as $r) {
+                $meta = json_decode((string)$r['meta'], true);
+                $r['meta'] = is_array($meta) ? $meta : [];
+                $timeline[] = $r;
+                $type = (string)$r['type'];
+                $types[$type] = ($types[$type] ?? 0) + 1;
+                if ($type === 'pageview') {
+                    $path = (string)$r['path'];
+                    if ($path === '') {
+                        $path = '/';
+                    }
+                    if (!isset($pages[$path])) {
+                        $pages[$path] = ['path' => $path, 'views' => 0, 'visit_ids' => []];
+                    }
+                    $pages[$path]['views']++;
+                    $pages[$path]['visit_ids'][(int)$r['session_id']] = true;
+                }
+            }
+        }
+        $pageList = [];
+        foreach ($pages as $p) {
+            $pageList[] = ['path' => $p['path'], 'views' => $p['views'], 'visits' => count($p['visit_ids'])];
+        }
+        usort($pageList, static fn ($a, $b) => $b['views'] <=> $a['views']);
+        $pageList = array_slice($pageList, 0, 20);
+
+        jsonResponse(['data' => [
+            'visitor' => $visitor,
+            'sessions' => $sessions,
+            'timeline' => $timeline,
+            'pages' => $pageList,
+            'event_types' => $types,
+            'totals' => ['sessions' => count($sessions), 'events' => count($timeline)],
+        ]]);
+    }
+
     /** GET /api/admin/analytics/sessions/{id}/events?limit=300 — таймлайн визита. */
     public static function sessionEvents(PDO $pdo, int $id): void
     {

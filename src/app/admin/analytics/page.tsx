@@ -82,6 +82,8 @@ interface VisitorRow {
   utm_source: string;
   utm_medium: string;
   utm_campaign: string;
+  utm_content: string;
+  utm_term: string;
   user_agent: string;
 }
 interface VisitorsSummary {
@@ -137,6 +139,23 @@ interface TimelineEvent {
   gift_name: string;
   meta: Record<string, string | number>;
   created_at: string;
+}
+
+/* Task 162: карточка посетителя — таймлайн-событие с привязкой к визиту */
+interface VisitorTimelineEvent extends TimelineEvent {
+  session_id: number;
+}
+
+/* Task 162: ответ GET /admin/analytics/visitors/{vid} — всё, что
+   собрано о посетителе: профиль, все его визиты, полный таймлайн,
+   агрегаты по страницам и типам событий. */
+interface VisitorDetail {
+  visitor: VisitorRow & { ip_hash: string; ip_mask: string };
+  sessions: SessionRow[];
+  timeline: VisitorTimelineEvent[];
+  pages: { path: string; views: number; visits: number }[];
+  event_types: Record<string, number>;
+  totals: { sessions: number; events: number };
 }
 
 interface Summary {
@@ -246,7 +265,42 @@ const TYPE_BADGE: Record<string, string> = {
   gift_view: "bg-fuchsia-100 text-fuchsia-800",
   cart_add: "bg-green-100 text-green-800",
   leave: "bg-gray-100 text-gray-700",
+  gift_share: "bg-sky-100 text-sky-800",
 };
+
+/** Строка события таймлайна (общая для «Визита» и «Карточки посетителя»). */
+function EventItem({ ev }: { ev: TimelineEvent }) {
+  return (
+    <li className="flex items-start gap-2 rounded-lg bg-[var(--color-bg-soft)] px-3 py-2 text-[13px]">
+      <span
+        className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium ${
+          TYPE_BADGE[ev.type] ?? "bg-gray-100 text-gray-700"
+        }`}
+      >
+        {EVENT_LABELS[ev.type] ?? ev.type}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-[var(--color-body)]">
+          {ev.path}
+          {ev.gift_name ? ` · ${ev.gift_name}` : ""}
+        </span>
+        {ev.meta && Object.keys(ev.meta).length > 0 && (
+          <span className="block truncate text-[11px] text-[var(--color-muted)]">
+            {Object.entries(ev.meta)
+              .map(([k, v]) => `${k}: ${String(v).slice(0, 60)}`)
+              .join(" · ")}
+          </span>
+        )}
+      </span>
+      <span className="shrink-0 text-[11px] text-[var(--color-muted)]">{fmtTime(ev.created_at)}</span>
+    </li>
+  );
+}
+
+/** Task 162: уникальные непустые значения (для экранов/IP/таймзон карточки). */
+function uniqOf(values: (string | null | undefined)[]): string[] {
+  return Array.from(new Set(values.map((v) => (v ?? "").trim()).filter((v) => v !== "")));
+}
 
 export default function AdminAnalyticsPage() {
   const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "/api";
@@ -279,6 +333,11 @@ export default function AdminAnalyticsPage() {
   const [timelineSession, setTimelineSession] = useState<SessionRow | null>(null);
   const [timeline, setTimeline] = useState<TimelineEvent[] | null>(null);
   const [timelineLoading, setTimelineLoading] = useState(false);
+
+  /* Task 162: карточка посетителя — клик по строке «Постоянные посетители» */
+  const [visitorCard, setVisitorCard] = useState<VisitorRow | null>(null);
+  const [visitorDetail, setVisitorDetail] = useState<VisitorDetail | null>(null);
+  const [visitorDetailLoading, setVisitorDetailLoading] = useState(false);
 
   /* Task 152/162: строка периода для всех запросов аналитики */
   const periodQuery = useCallback(
@@ -406,6 +465,29 @@ export default function AdminAnalyticsPage() {
       setTimeline([]);
     } finally {
       setTimelineLoading(false);
+    }
+  }
+
+  /** Task 162: карточка посетителя — весь профиль + все визиты + таймлайн. */
+  async function openVisitorCard(v: VisitorRow) {
+    setVisitorCard(v);
+    setVisitorDetail(null);
+    setVisitorDetailLoading(true);
+    try {
+      const res = await fetch(
+        `${apiUrl}/admin/analytics/visitors/${encodeURIComponent(v.vid)}`,
+        { credentials: "include", cache: "no-store" },
+      );
+      if (res.ok) {
+        const json = await res.json();
+        setVisitorDetail((json.data ?? null) as VisitorDetail | null);
+      } else {
+        setVisitorDetail(null);
+      }
+    } catch {
+      setVisitorDetail(null);
+    } finally {
+      setVisitorDetailLoading(false);
     }
   }
 
@@ -979,7 +1061,8 @@ export default function AdminAnalyticsPage() {
               Постоянные посетители
             </h2>
             <p className="text-xs text-[var(--color-muted)]">
-              Кука lk_vid на 400 дней: сколько раз заходил, человек или бот, откуда пришёл
+              Кука lk_vid на 400 дней: сколько раз заходил, человек или бот, откуда пришёл.
+              Нажмите на строку — откроется карточка с полным поведением посетителя.
             </p>
           </div>
           <div
@@ -1028,13 +1111,22 @@ export default function AdminAnalyticsPage() {
                   <th className="px-4 py-2 font-medium">Источник</th>
                   <th className="px-4 py-2 font-medium">UTM</th>
                   <th className="px-4 py-2 font-medium">Браузер</th>
+                  <th className="px-4 py-2 text-right font-medium">Карточка</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--color-border)]">
                 {visitorRows.map((v) => {
                   const isBot = v.bot_visits >= v.visits;
                   return (
-                    <tr key={v.vid} className={isBot ? "bg-red-50/40" : ""}>
+                    <tr
+                      key={v.vid}
+                      data-testid="analytics-visitors-row"
+                      onClick={() => void openVisitorCard(v)}
+                      title="Открыть карточку посетителя"
+                      className={`cursor-pointer transition-colors hover:bg-[var(--color-bg-soft)] ${
+                        isBot ? "bg-red-50/40" : ""
+                      }`}
+                    >
                       <td className="px-4 py-2 font-mono text-xs" title={v.vid}>
                         {v.vid.slice(0, 8)}…
                       </td>
@@ -1069,6 +1161,14 @@ export default function AdminAnalyticsPage() {
                         title={v.user_agent}
                       >
                         {shortUa(v.user_agent, 48)}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-2 text-right">
+                        <span
+                          className="rounded-lg border border-[var(--color-border)] px-2 py-1 text-xs"
+                          aria-hidden="true"
+                        >
+                          👤 Карточка
+                        </span>
                       </td>
                     </tr>
                   );
@@ -1260,36 +1360,342 @@ export default function AdminAnalyticsPage() {
             {timeline && timeline.length > 0 && (
               <ol className="space-y-1.5">
                 {timeline.map((ev, i) => (
-                  <li
-                    key={i}
-                    className="flex items-start gap-2 rounded-lg bg-[var(--color-bg-soft)] px-3 py-2 text-[13px]"
-                  >
-                    <span
-                      className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium ${
-                        TYPE_BADGE[ev.type] ?? "bg-gray-100 text-gray-700"
-                      }`}
-                    >
-                      {EVENT_LABELS[ev.type] ?? ev.type}
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[var(--color-body)]">
-                        {ev.path}
-                        {ev.gift_name ? ` · ${ev.gift_name}` : ""}
-                      </span>
-                      {ev.meta && Object.keys(ev.meta).length > 0 && (
-                        <span className="block truncate text-[11px] text-[var(--color-muted)]">
-                          {Object.entries(ev.meta)
-                            .map(([k, v]) => `${k}: ${String(v).slice(0, 60)}`)
-                            .join(" · ")}
-                        </span>
-                      )}
-                    </span>
-                    <span className="shrink-0 text-[11px] text-[var(--color-muted)]">
-                      {fmtTime(ev.created_at)}
-                    </span>
-                  </li>
+                  <EventItem key={i} ev={ev} />
                 ))}
               </ol>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Task 162: карточка посетителя (модалка) — клик по строке «Постоянные
+          посетители». Показываем всё, что собрано: профиль, источники, UTM,
+          технику и отпечаток, страницы и полный таймлайн всех визитов. */}
+      {visitorCard && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+          onClick={() => setVisitorCard(null)}
+          role="presentation"
+        >
+          <div
+            data-testid="analytics-visitor-card"
+            className="max-h-[85vh] w-full max-w-3xl overflow-y-auto rounded-[14px] bg-[var(--color-card)] p-4 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+          >
+            {/* Шапка: ID, статус, ключевые цифры */}
+            <div className="mb-3 flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <h3 className="text-[15px] font-semibold text-[var(--color-heading)]">
+                  Карточка посетителя
+                </h3>
+                <p
+                  data-testid="analytics-visitor-card-vid"
+                  className="mt-0.5 break-all font-mono text-xs text-[var(--color-muted)]"
+                  title={visitorCard.vid}
+                >
+                  {visitorCard.vid}
+                </p>
+                <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
+                  {visitorCard.bot_visits >= visitorCard.visits ? (
+                    <span className="rounded-full bg-purple-100 px-2 py-0.5 font-medium text-purple-800">
+                      Бот
+                    </span>
+                  ) : (
+                    <span className="rounded-full bg-green-100 px-2 py-0.5 font-medium text-green-800">
+                      Человек
+                    </span>
+                  )}
+                  {visitorCard.bot_visits > 0 && visitorCard.bot_visits < visitorCard.visits && (
+                    <span className="rounded-full bg-amber-100 px-2 py-0.5 text-amber-800">
+                      визитов ботом: {fmtNum(visitorCard.bot_visits)}
+                    </span>
+                  )}
+                  <span className="rounded-full bg-[var(--color-bg-soft)] px-2 py-0.5 text-[var(--color-muted)]">
+                    визитов: {fmtNum(visitorCard.visits)}
+                  </span>
+                  <span className="rounded-full bg-[var(--color-bg-soft)] px-2 py-0.5 text-[var(--color-muted)]">
+                    страниц: {fmtNum(visitorCard.pageviews)}
+                  </span>
+                  <span className="text-[var(--color-muted)]">
+                    {fmtTime(visitorCard.first_seen)} → {fmtTime(visitorCard.last_seen)}
+                  </span>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setVisitorCard(null)}
+                className="rounded-lg px-2 py-1 text-sm text-[var(--color-muted)] hover:bg-[var(--color-bg-soft)]"
+                aria-label="Закрыть карточку"
+              >
+                ✕
+              </button>
+            </div>
+
+            {visitorDetailLoading && (
+              <p className="animate-pulse text-sm text-[var(--color-muted)]">
+                Собираем всё, что знаем о посетителе…
+              </p>
+            )}
+
+            {visitorDetail && (
+              <div className="space-y-4">
+                {/* Откуда приходил */}
+                <section className="rounded-[10px] border border-[var(--color-border)] p-3">
+                  <h4 className="text-[13px] font-semibold text-[var(--color-heading)]">
+                    Откуда приходил
+                  </h4>
+                  <dl className="mt-2 grid grid-cols-1 gap-x-4 gap-y-1 text-[13px] sm:grid-cols-2">
+                    <div data-testid="analytics-visitor-card-source">
+                      <dt className="text-[11px] uppercase tracking-wide text-[var(--color-muted)]">
+                        Первый источник
+                      </dt>
+                      <dd className="break-all">
+                        {visitorDetail.visitor.first_referrer ? (
+                          <a
+                            href={visitorDetail.visitor.first_referrer}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-[var(--color-body)] underline decoration-dotted"
+                            title={visitorDetail.visitor.first_referrer}
+                          >
+                            {hostOf(visitorDetail.visitor.first_referrer) ||
+                              visitorDetail.visitor.first_referrer}
+                          </a>
+                        ) : (
+                          <span className="text-[var(--color-muted)]">Прямой заход</span>
+                        )}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-[11px] uppercase tracking-wide text-[var(--color-muted)]">
+                        Последний источник
+                      </dt>
+                      <dd className="break-all">
+                        {visitorDetail.visitor.last_referrer ? (
+                          <a
+                            href={visitorDetail.visitor.last_referrer}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-[var(--color-body)] underline decoration-dotted"
+                            title={visitorDetail.visitor.last_referrer}
+                          >
+                            {hostOf(visitorDetail.visitor.last_referrer) ||
+                              visitorDetail.visitor.last_referrer}
+                          </a>
+                        ) : (
+                          <span className="text-[var(--color-muted)]">Прямой заход</span>
+                        )}
+                      </dd>
+                    </div>
+                  </dl>
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {(
+                      [
+                        ["utm_source", visitorDetail.visitor.utm_source],
+                        ["utm_medium", visitorDetail.visitor.utm_medium],
+                        ["utm_campaign", visitorDetail.visitor.utm_campaign],
+                        ["utm_content", visitorDetail.visitor.utm_content],
+                        ["utm_term", visitorDetail.visitor.utm_term],
+                      ] as const
+                    )
+                      .filter(([, value]) => value)
+                      .map(([key, value]) => (
+                        <span
+                          key={key}
+                          title={key}
+                          className="rounded-full bg-[var(--color-bg-soft)] px-2 py-0.5 text-[11px] text-[var(--color-body)]"
+                        >
+                          {key.replace("utm_", "")}: {value}
+                        </span>
+                      ))}
+                    {!visitorDetail.visitor.utm_source &&
+                      !visitorDetail.visitor.utm_medium &&
+                      !visitorDetail.visitor.utm_campaign &&
+                      !visitorDetail.visitor.utm_content &&
+                      !visitorDetail.visitor.utm_term && (
+                        <span className="text-xs text-[var(--color-muted)]">
+                          UTM-меток не было — заходил по прямой ссылке или их не передали
+                        </span>
+                      )}
+                  </div>
+                </section>
+
+                {/* Техника и отпечаток (максимум по всем визитам) */}
+                <section className="rounded-[10px] border border-[var(--color-border)] p-3">
+                  <h4 className="text-[13px] font-semibold text-[var(--color-heading)]">
+                    Техника и отпечаток
+                  </h4>
+                  {(() => {
+                    const ss = visitorDetail.sessions;
+                    const maxOf = (pick: (s: SessionRow) => number | null): number =>
+                      ss.reduce((acc, s) => Math.max(acc, Number(pick(s) ?? 0)), 0);
+                    const fps = ss.map((s) => parseFp(s.fp)).filter((f): f is Fingerprint => f !== null);
+                    const tzs = uniqOf(fps.map((f) => f.tz));
+                    const screens = uniqOf(ss.map((s) => s.screen));
+                    const ips = uniqOf(ss.map((s) => s.ip_mask));
+                    const wd = ss.some((s) => s.webdriver === 1);
+                    const maxScore = maxOf((s) => s.bot_score);
+                    const al = ss.some((s) => s.accept_lang === 1);
+                    return (
+                      <dl
+                        data-testid="analytics-visitor-card-tech"
+                        className="mt-2 grid grid-cols-1 gap-x-4 gap-y-1 text-[13px] sm:grid-cols-2"
+                      >
+                        <div className="sm:col-span-2">
+                          <dt className="text-[11px] uppercase tracking-wide text-[var(--color-muted)]">
+                            User-Agent
+                          </dt>
+                          <dd className="break-all text-[var(--color-body)]">
+                            {visitorDetail.visitor.user_agent || "—"}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="text-[11px] uppercase tracking-wide text-[var(--color-muted)]">
+                            Экраны (по визитам)
+                          </dt>
+                          <dd>{screens.length > 0 ? screens.join(", ") : "—"}</dd>
+                        </div>
+                        <div>
+                          <dt className="text-[11px] uppercase tracking-wide text-[var(--color-muted)]">
+                            IP (маска)
+                          </dt>
+                          <dd className="font-mono">{ips.length > 0 ? ips.join(", ") : "—"}</dd>
+                        </div>
+                        <div>
+                          <dt className="text-[11px] uppercase tracking-wide text-[var(--color-muted)]">
+                            Часовой пояс
+                          </dt>
+                          <dd>{tzs.length > 0 ? tzs.join(", ") : "—"}</dd>
+                        </div>
+                        <div>
+                          <dt className="text-[11px] uppercase tracking-wide text-[var(--color-muted)]">
+                            Признаки бота
+                          </dt>
+                          <dd>
+                            webdriver: {wd ? "да" : "нет"} · макс. балл: {maxScore} ·
+                            Accept-Language: {al ? "есть" : "нет"}
+                          </dd>
+                        </div>
+                        <div className="sm:col-span-2">
+                          <dt className="text-[11px] uppercase tracking-wide text-[var(--color-muted)]">
+                            Человеческий ввод (максимум за визит)
+                          </dt>
+                          <dd>
+                            мышь: {maxOf((s) => s.mouse_moves)} · касания: {maxOf((s) => s.touches)} ·
+                            клавиатура: {maxOf((s) => s.key_downs)}
+                            {ss.some((s) => s.no_input === 1) ? " · были визиты без ввода" : ""}
+                          </dd>
+                        </div>
+                      </dl>
+                    );
+                  })()}
+                </section>
+
+                {/* Какие страницы смотрел */}
+                {visitorDetail.pages.length > 0 && (
+                  <section className="rounded-[10px] border border-[var(--color-border)] p-3">
+                    <h4 className="text-[13px] font-semibold text-[var(--color-heading)]">
+                      Какие страницы смотрел
+                    </h4>
+                    <ul className="mt-2 space-y-1" data-testid="analytics-visitor-card-pages">
+                      {visitorDetail.pages.slice(0, 10).map((p) => (
+                        <li key={p.path} className="flex items-center justify-between gap-3 text-[13px]">
+                          <span className="min-w-0 truncate text-[var(--color-body)]">{p.path}</span>
+                          <span className="shrink-0 text-[11px] text-[var(--color-muted)]">
+                            {fmtNum(p.views)} раз в {fmtNum(p.visits)}{" "}
+                            {p.visits === 1 ? "визите" : "визитах"}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                )}
+
+                {/* Таймлайн: все визиты по порядку, внутри — события */}
+                <section>
+                  <h4 className="mb-2 text-[13px] font-semibold text-[var(--color-heading)]">
+                    Что он делал — все визиты по порядку
+                  </h4>
+                  {visitorDetail.sessions.length === 0 ? (
+                    <p className="text-sm text-[var(--color-muted)]">
+                      Сессии не сохранились (старше 180 дней или витрина без localStorage) —
+                      но счётчики визитов и страниц выше остаются.
+                    </p>
+                  ) : (
+                    <div className="space-y-3" data-testid="analytics-visitor-card-timeline">
+                      {visitorDetail.sessions.map((s, si) => {
+                        const evs = visitorDetail.timeline.filter((e) => e.session_id === s.id);
+                        const sBot = s.is_bot === 1;
+                        return (
+                          <div
+                            key={s.id}
+                            className="rounded-[10px] border border-[var(--color-border)] p-3"
+                          >
+                            <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+                              <span className="font-semibold text-[var(--color-heading)]">
+                                Визит {si + 1} из {visitorDetail.sessions.length}
+                              </span>
+                              <span className="text-[var(--color-muted)]">
+                                {fmtTime(s.first_seen)} → {fmtTime(s.last_seen)}
+                              </span>
+                              <span className="text-[var(--color-muted)]">
+                                заходил на <span className="font-mono">{s.landing || "—"}</span>
+                              </span>
+                              <span className="text-[var(--color-muted)]">
+                                страниц: {s.views} · событий: {s.events}
+                              </span>
+                              {sBot ? (
+                                <span
+                                  className="rounded-full bg-purple-100 px-2 py-0.5 text-purple-800"
+                                  title={s.bot_reason}
+                                >
+                                  Бот{s.bot_reason ? ` (${s.bot_reason})` : ""}
+                                </span>
+                              ) : (s.bot_score ?? 0) >= SUSPICION_THRESHOLD ? (
+                                <span className="rounded-full bg-amber-100 px-2 py-0.5 text-amber-800">
+                                  Подозрение {s.bot_score}
+                                </span>
+                              ) : (
+                                <span className="rounded-full bg-green-100 px-2 py-0.5 text-green-800">
+                                  Человек
+                                </span>
+                              )}
+                              {s.referrer && (
+                                <span className="text-[var(--color-muted)]" title={s.referrer}>
+                                  с {hostOf(s.referrer)}
+                                </span>
+                              )}
+                            </div>
+                            {evs.length === 0 ? (
+                              <p className="text-xs text-[var(--color-muted)]">
+                                Событий не записано.
+                              </p>
+                            ) : (
+                              <ol className="space-y-1.5">
+                                {evs.map((ev, i) => (
+                                  <EventItem key={i} ev={ev} />
+                                ))}
+                              </ol>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                  {visitorDetail.timeline.length >= 1000 && (
+                    <p className="mt-2 text-xs text-[var(--color-muted)]">
+                      Показаны первые 1000 событий — их у посетителя больше.
+                    </p>
+                  )}
+                </section>
+
+                <p className="text-[11px] text-[var(--color-muted)]">
+                  Кука lk_vid — случайный UUID без личных данных: по ней видно только
+                  поведение на витрине, не личность.
+                </p>
+              </div>
             )}
           </div>
         </div>

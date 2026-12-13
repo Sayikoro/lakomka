@@ -83,9 +83,19 @@ grep -q "пустое значение не перетирает известн�
 I="backend/public/index.php"
 grep -q "/api/admin/analytics/visitors" "$I" \
   && ok "маршрут: GET /api/admin/analytics/visitors" || bad "маршрут visitors отсутствует"
+grep -qF 'visitors/([A-Za-z0-9_-]{8,64})' "$I" \
+  && ok "маршрут: GET /api/admin/analytics/visitors/{vid} (карточка)" || bad "маршрут карточки посетителя отсутствует"
 
 A="backend/src/Controllers/AdminAnalyticsController.php"
 grep -q "public static function visitors(PDO \$pdo)" "$A" && ok "контроллер: visitors() с пагинацией/фильтром" || bad "контроллер: нет visitors()"
+grep -q "public static function visitorDetail(PDO \$pdo, string \$vid)" "$A" \
+  && ok "контроллер: visitorDetail() — карточка посетителя" || bad "контроллер: нет visitorDetail()"
+grep -q "SELECT \* FROM visitors WHERE vid" "$A" \
+  && ok "контроллер: карточка отдаёт весь профиль (SELECT *)" || bad "контроллер: карточка не отдаёт весь профиль"
+grep -q "WHERE vid = ?" "$A" \
+  && ok "контроллер: визиты карточки по visit_sessions.vid" || bad "контроллер: визиты не связаны с vid"
+grep -q "ORDER BY id ASC LIMIT 1000" "$A" \
+  && ok "контроллер: таймлайн карточки ограничен 1000 событиями" || bad "контроллер: таймлайн без лимита"
 grep -q "'utm_sources' => self::utmSources(" "$A" && ok "контроллер: utm_sources в сводке" || bad "контроллер: нет utm_sources"
 grep -q "'visitors' => \$visitors," "$A" && ok "контроллер: visitors-блок в summary" || bad "контроллер: нет visitors в summary"
 grep -q "bot_visits >= visits THEN 1" "$A" \
@@ -107,6 +117,18 @@ grep -q 'data-testid="analytics-visitors-prev"' "$T" && grep -q 'data-testid="an
 grep -q 'data-testid="analytics-utm-sources"' "$T" && ok "админка: UTM-блок в «Откуда приходят»" || bad "админка: нет UTM-блока"
 grep -q 'label="Посетители (куки)"' "$T" && grep -q 'label="Вернулись снова"' "$T" \
   && ok "админка: карточки «Посетители (куки)» и «Вернулись снова»" || bad "админка: нет новых карточек"
+grep -q 'data-testid="analytics-visitors-row"' "$T" && grep -q "openVisitorCard" "$T" \
+  && ok "админка: строки посетителей кликабельны (openVisitorCard)" || bad "админка: строки посетителей не кликабельны"
+grep -q 'data-testid="analytics-visitor-card"' "$T" \
+  && ok "админка: модалка карточки посетителя" || bad "админка: нет карточки посетителя"
+grep -q 'data-testid="analytics-visitor-card-timeline"' "$T" \
+  && ok "админка: в карточке — таймлайн всех визитов" || bad "админка: в карточке нет таймлайна"
+grep -q 'data-testid="analytics-visitor-card-tech"' "$T" \
+  && ok "админка: в карточке — техника и отпечаток" || bad "админка: в карточке нет техники"
+grep -q 'data-testid="analytics-visitor-card-pages"' "$T" \
+  && ok "админка: в карточке — какие страницы смотрел" || bad "админка: в карточке нет страниц"
+grep -q "function EventItem" "$T" \
+  && ok "админка: общая строка события (EventItem) для обоих таймлайнов" || bad "админка: нет EventItem"
 
 W="src/components/admin/SiteUpdateTab.tsx"
 grep -q "bg-amber-50 p-3 text-sm text-amber-800" "$W" \
@@ -239,6 +261,20 @@ curl -s -b "$CJ" "http://127.0.0.1:$PORT/api/admin/analytics/visitors?days=30&bo
 python3 "$ROOT/scripts/task162-visitors.py" human /tmp/t162-visitors.json && ok "visitors: фильтр «люди» — только с не-бот визитами" || bad "visitors human: $(head -c 200 /tmp/t162-visitors.json)"
 curl -s -b "$CJ" "http://127.0.0.1:$PORT/api/admin/analytics/visitors?days=30&bot=bot" > /tmp/t162-visitors.json
 python3 "$ROOT/scripts/task162-visitors.py" bot /tmp/t162-visitors.json && ok "visitors: фильтр «боты» — только полные боты" || bad "visitors bot: $(head -c 200 /tmp/t162-visitors.json)"
+
+# 8b) Карточка посетителя: профиль + все визиты + таймлайн + страницы
+curl -s -b "$CJ" "http://127.0.0.1:$PORT/api/admin/analytics/visitors/t162-human-01" > /tmp/t162-card.json
+python3 "$ROOT/scripts/task162-visitor-card.py" detail /tmp/t162-card.json \
+  && ok "карточка: visits=2, pageviews=4, 2 визита, /catalog в 2 визитах, таймлайн хронологичен" \
+  || bad "карточка detail: $(head -c 400 /tmp/t162-card.json)"
+CODE=$(curl -s -b "$CJ" -o /tmp/t162-card-404.json -w '%{http_code}' "http://127.0.0.1:$PORT/api/admin/analytics/visitors/t162-nothere999")
+[ "$CODE" = "404" ] && ok "карточка: неизвестный vid → 404 с ошибкой" || bad "карточка 404: код $CODE"
+python3 "$ROOT/scripts/task162-visitor-card.py" error /tmp/t162-card-404.json > /dev/null \
+  && ok "карточка: тело 404 содержит error" || bad "карточка 404 тело: $(head -c 200 /tmp/t162-card-404.json)"
+CODE=$(curl -s -b "$CJ" -o /dev/null -w '%{http_code}' "http://127.0.0.1:$PORT/api/admin/analytics/visitors/x")
+[ "$CODE" = "404" ] && ok "карточка: короткий vid «x» не матчится маршрутом (404)" || bad "карточка bad-vid: код $CODE"
+CODE=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$PORT/api/admin/analytics/visitors/t162-human-01")
+[ "$CODE" = "401" ] || [ "$CODE" = "403" ] && ok "карточка: без авторизации не отдается (код $CODE)" || bad "карточка auth: код $CODE"
 
 # 9) GH-check без API: redirect-резолв тега + HEAD размера (живая сеть)
 "$PHP" -r '

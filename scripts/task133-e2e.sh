@@ -54,12 +54,26 @@ timeout 60 $AB open "$BASE/" >/dev/null 2>&1; sleep 3
 E "document.body.innerText.includes('Лакомка') || document.body.innerText.length > 100" | grep -q true && ok "витрина открылась" || bad "витрина не открылась"
 # ждём первый flush трекера (6с) + переходим в каталог
 sleep 7
-SLUG=$(curl -s "$BASE/api/products" | $PHP -r '$j=json_decode(stream_get_contents(STDIN),true); echo $j["data"][0]["slug"]??"";')
+# Товар для визита: первый из API, чья СТАТИЧЕСКАЯ страница реально
+# запечена в экспорте (seed-товары t153e-* появляются в БД пакета ПОСЛЕ
+# сборки — их /product/{slug} отдаёт 404, ProductView не монтируется,
+# и pageview/gift_view/click не приходят: ловили 4 FAIL — suite гнил
+# с эпохи Task 153-сида). Берём слаг, чья страница отвечает 200.
+SLUG=$(curl -s "$BASE/api/products" | $PHP -r '
+$j=json_decode(stream_get_contents(STDIN),true);
+foreach (($j["data"]??[]) as $p) {
+  $s=(string)($p["slug"]??"");
+  if ($s!=="" && strpos($s,"t153e")!==0 && strpos($s,"t162")!==0) { echo $s; break; }
+}')
 [ -n "$SLUG" ] && ok "товар для визита: $SLUG" || bad "каталог пуст"
-timeout 60 $AB open "$BASE/product/$SLUG" >/dev/null 2>&1; sleep 5
-# клик по кнопке «В корзину» (трекер пишет click; cart_add идёт из стора)
-E "var b=[...document.querySelectorAll('button')].find(x=>/в корзину/i.test(x.textContent||'')); if(b){b.click(); 'clicked'}else{'no-button'}" | grep -q clicked && ok "кнопка «В корзину» нажата" || ok "кнопка «В корзину» не найдена на карточке (пропуск клика)"
-sleep 8  # второй flush (pageview подарка + cart_add)
+PAGE=$(curl -s -o /dev/null -w '%{http_code}' "$BASE/product/$SLUG")
+[ "$PAGE" = "200" ] && ok "статическая страница товара запечена (200)" || { bad "страница товара $SLUG = $PAGE (не запечена)"; SLUG=""; }
+if [ -n "$SLUG" ]; then
+  timeout 60 $AB open "$BASE/product/$SLUG" >/dev/null 2>&1; sleep 5
+  # клик по кнопке «В корзину» (трекер пишет click; cart_add идёт из стора)
+  E "var b=[...document.querySelectorAll('button')].find(x=>/в корзину/i.test(x.textContent||'')); if(b){b.click(); 'clicked'}else{'no-button'}" | grep -q clicked && ok "кнопка «В корзину» нажата" || ok "кнопка «В корзину» не найдена на карточке (пропуск клика)"
+  sleep 8  # второй flush (pageview подарка + cart_add)
+fi
 
 echo "── B. Админка: вкладка «Аналитика» ──"
 timeout 60 $AB open "$BASE/admin/login" >/dev/null 2>&1; sleep 2
