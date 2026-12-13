@@ -64,7 +64,7 @@ rg -q "AdminMaintenanceController::health" "$ROOT/backend/public/index.php" && o
 rg -q "AdminMaintenanceController::logins" "$ROOT/backend/public/index.php" && ok "роут /api/admin/logins" || bad "нет роута logins"
 rg -q "requireSuperAdmin" "$ROOT/backend/src/Controllers/AdminMaintenanceController.php" && ok "health/logins: только super_admin" || bad "нет requireSuperAdmin"
 rg -q "HealthTab" "$ROOT/src/components/admin/SettingsTabs.tsx" && ok "Настройки: вкладка «Здоровье»" || bad "нет вкладки Здоровье"
-rg -q "LoginAttemptsTab" "$ROOT/src/app/admin/users/page.tsx" && ok "Пользователи: вкладка «Входы»" || bad "нет вкладки Входы"
+rg -q "LoginAttemptsTab" "$ROOT/src/components/admin/SecurityAdminTab.tsx" && ok "Безопасность: суб-вкладка «Входы» (Task 164)" || bad "нет журнала входов в Безопасности"
 # пагинация товаров
 rg -q "categories_present" "$ROOT/backend/src/Controllers/AdminProductsController.php" && ok "API: фасеты categories_present" || bad "нет фасетов"
 rg -q "category_thumbs" "$ROOT/backend/src/Controllers/AdminProductsController.php" && ok "API: фасет category_thumbs" || bad "нет category_thumbs"

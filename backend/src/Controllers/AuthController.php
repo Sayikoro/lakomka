@@ -253,6 +253,43 @@ class AuthController
         jsonResponse(['data' => ['ok' => true]]);
     }
 
+    /**
+     * POST /api/admin/security/totp/reset {user_id} — супер-админ сбрасывает
+     * 2FA пользователя (Task 164: телефон потерян, сотрудник уволился).
+     * Только super_admin; сброс любого, включая себя (себе проще «Выключить»
+     * с паролем, но и прямой сброс безвреден: секрет просто стирается).
+     */
+    public static function totpAdminReset(PDO $pdo): void
+    {
+        $actor = Auth::requireSuperAdmin();
+
+        $body = json_decode((string)file_get_contents('php://input'), true) ?? [];
+        $userId = (int)($body['user_id'] ?? 0);
+        if ($userId <= 0) {
+            jsonResponse(['error' => 'Не указан пользователь'], 422);
+        }
+
+        $stmt = $pdo->prepare('SELECT id, email, totp_enabled FROM users WHERE id = ?');
+        $stmt->execute([$userId]);
+        $user = $stmt->fetch();
+        if ($user === false) {
+            jsonResponse(['error' => 'Пользователь не найден'], 404);
+        }
+
+        $pdo->prepare('UPDATE users SET totp_enabled = 0, totp_secret = NULL WHERE id = ?')
+            ->execute([$userId]);
+
+        require_once __DIR__ . '/../AdminLog.php';
+        AdminLog::add(
+            $pdo,
+            AdminLog::actor($actor),
+            'auth.totp_reset',
+            'Сброшена 2FA пользователя ' . (string)$user['email']
+        );
+
+        jsonResponse(['data' => ['ok' => true, 'was_enabled' => (int)$user['totp_enabled'] === 1]]);
+    }
+
     public static function me(): void
     {
         $payload = Auth::requireAuth();

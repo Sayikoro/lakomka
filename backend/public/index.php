@@ -566,6 +566,11 @@ $stmt->execute([$m[1]]);
         require_once __DIR__ . '/../src/Controllers/AdminMaintenanceController.php';
         AdminMaintenanceController::logins($pdo);
     }
+    /* Task 164: «Безопасность» в Настройках — сброс 2FA пользователя супер-админом */
+    if ($path === '/api/admin/security/totp/reset' && $method === 'POST') {
+        require_once __DIR__ . '/../src/Controllers/AuthController.php';
+        AuthController::totpAdminReset($pdo);
+    }
     if (preg_match('#^/api/admin/orders/(\d+)$#', $path, $m)) {
         require_once __DIR__ . '/../src/Controllers/AdminOrdersController.php';
         $id = (int)$m[1];

@@ -10,10 +10,27 @@ class AdminUsersController
     {
         Auth::requireSuperAdmin();
 
-        $rows = $pdo->query(
-            'SELECT id, email, name, role, last_login_at, created_at
-             FROM users ORDER BY id'
-        )->fetchAll();
+        /* Task 164: totp_enabled в списке — вкладка «Безопасность» в
+           Настройках рисует по нему статус 2FA каждого пользователя
+           (миграция 012; на старых базах колонки ещё нет — читаем
+           безопасно через PRAGMA-проверку). */
+        $hasTotp = false;
+        try {
+            $cols = $pdo->query("PRAGMA table_info(users)")->fetchAll();
+            foreach ($cols as $c) {
+                if (($c['name'] ?? '') === 'totp_enabled') { $hasTotp = true; break; }
+            }
+        } catch (Throwable $e) { }
+
+        $rows = $hasTotp
+            ? $pdo->query(
+                'SELECT id, email, name, role, totp_enabled, last_login_at, created_at
+                 FROM users ORDER BY id'
+            )->fetchAll()
+            : $pdo->query(
+                'SELECT id, email, name, role, last_login_at, created_at
+                 FROM users ORDER BY id'
+            )->fetchAll();
 
         jsonResponse(['data' => $rows]);
     }

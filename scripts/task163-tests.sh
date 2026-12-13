@@ -93,7 +93,7 @@ M src/components/admin/MediaGallery.tsx "minSizeKb" "медиагалерея: �
 M src/components/admin/MediaUploader.tsx "alt-btn-" "медиатовара: кнопка правки alt (жёлтая если пусто)"
 M src/components/admin/MaintenanceTab.tsx "backups-table" "обслуживание: список бэкапов"
 M src/components/admin/MaintenanceTab.tsx "restoreConfirm" "восстановление: подтверждение словом ВОССТАНОВИТЬ"
-M src/components/admin/MaintenanceTab.tsx "rl-clear" "rate-limit: кнопка сброса"
+M src/components/admin/RateLimitsPanel.tsx "rl-clear" "rate-limit: кнопка сброса (Безопасность, Task 164)"
 M src/components/admin/MaintenanceTab.tsx "job-run-" "задачи: запуск из UI с прогрессом"
 M src/components/admin/MailTemplatesTab.tsx "mail_tpl_status_confirmed_body" "письма: редактор шаблонов"
 M src/components/admin/LoginAttemptsTab.tsx "country" "журнал входов: браузер/ОС/страна/vid колонки"

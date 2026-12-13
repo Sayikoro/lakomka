@@ -11,7 +11,7 @@ import { useCallback, useEffect, useState } from "react";
 
 type Stage = "idle" | "setup" | "enabled";
 
-export function AccountSecurity() {
+export function AccountSecurity({ onStatusChange }: { onStatusChange?: () => void }) {
   const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "/api";
   const [email, setEmail] = useState("");
   const [stage, setStage] = useState<Stage>("idle");
@@ -90,6 +90,7 @@ export function AccountSecurity() {
       setStage("enabled");
       setCode("");
       setNote("Двухфакторная защита включена — при следующем входе потребуется код");
+      onStatusChange?.();
     } catch {
       setNote("Ошибка сети");
     } finally {
@@ -116,6 +117,7 @@ export function AccountSecurity() {
       setPassword("");
       setCode("");
       setNote("Двухфакторная защита выключена");
+      onStatusChange?.();
     } catch {
       setNote("Ошибка сети");
     } finally {

@@ -1,14 +1,15 @@
 "use client";
 
-/* «Обслуживание» (Task 163): вкладка в Настройках, super_admin.
+/* «Обслуживание» (Task 163, Task 164): вкладка в Настройках, super_admin.
  *
  * - БЭКАПЫ: список снимков storage/backups (создаются вручную кнопкой
  *   «Здоровье» и автоматически по интервалу/перед миграциями),
  *   скачать любой, восстановить из любого (с превентивным дампом).
  * - БАЗА: размер, WAL, freelist (фрагментация), таблицы со счётчиками,
  *   кнопки VACUUM / проверка целостности / чистка старой аналитики.
- * - RATE-LIMIT: текущие bucket'ы щита VisitGuard + сброс (разблок всех).
  * - ЗАДАЧИ: фоновые операции порциями с прогрессом (alt, сжатие фото).
+ * Task 164: rate-limit монитор и авто-блок входов переехали во вкладку
+ * «Безопасность» (RateLimitsPanel) — всё про безопасность в одном месте.
  */
 
 import { useCallback, useEffect, useState } from "react";
@@ -26,14 +27,6 @@ interface DbStats {
   page_size: number;
   freelist_pages: number;
   tables: { name: string; rows: number | null }[];
-}
-
-interface RateLimitItem {
-  route: string;
-  ip_mask: string;
-  window: string;
-  hits: number;
-  updated_at: string;
 }
 
 interface JobItem {
@@ -64,70 +57,30 @@ export function MaintenanceTab() {
   const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "/api";
   const [backups, setBackups] = useState<BackupItem[] | null>(null);
   const [stats, setStats] = useState<DbStats | null>(null);
-  const [limits, setLimits] = useState<RateLimitItem[] | null>(null);
   const [jobs, setJobs] = useState<JobItem[] | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [restoreName, setRestoreName] = useState("");
   const [restoreConfirm, setRestoreConfirm] = useState("");
-  /* Task 163 (п.27): авто-блок после перебора паролей (настройка) */
-  const [autoBlock, setAutoBlock] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
-      const [b, s, r, j] = await Promise.all([
+      const [b, s, j] = await Promise.all([
         fetch(`${apiUrl}/admin/backups`, { credentials: "include", cache: "no-store" }),
         fetch(`${apiUrl}/admin/db/stats`, { credentials: "include", cache: "no-store" }),
-        fetch(`${apiUrl}/admin/ratelimits`, { credentials: "include", cache: "no-store" }),
         fetch(`${apiUrl}/admin/jobs`, { credentials: "include", cache: "no-store" }),
       ]);
       if (b.ok) setBackups(((await b.json()).data?.items as BackupItem[]) ?? []);
       if (s.ok) setStats((await s.json()).data as DbStats);
-      if (r.ok) setLimits(((await r.json()).data?.items as RateLimitItem[]) ?? []);
       if (j.ok) setJobs(((await j.json()).data?.items as JobItem[]) ?? []);
     } catch {
       setNote("Ошибка сети");
     }
   }, [apiUrl]);
 
-  /* Чтение и сохранение настройки авто-блока входов */
-  const loadAutoBlock = useCallback(async () => {
-    try {
-      const res = await fetch(`${apiUrl}/admin/settings`, {
-        credentials: "include",
-        cache: "no-store",
-      });
-      const json = await res.json().catch(() => ({}));
-      if (res.ok) setAutoBlock(String((json.data as Record<string, unknown>)?.auto_block_logins ?? "0"));
-    } catch {
-      /* не критично */
-    }
-  }, [apiUrl]);
-
   useEffect(() => {
-    void Promise.resolve().then(() => {
-      load();
-      loadAutoBlock();
-    });
-  }, [load, loadAutoBlock]);
-
-  async function saveAutoBlock(on: boolean) {
-    setBusy("autoblock");
-    try {
-      await fetch(`${apiUrl}/admin/settings`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({ auto_block_logins: on ? "1" : "0" }),
-      });
-      setAutoBlock(on ? "1" : "0");
-      setNote(on ? "Авто-блок включён: перебор паролей будет попадать в блок-лист" : "Авто-блок выключен");
-    } catch {
-      setNote("Ошибка сети");
-    } finally {
-      setBusy(null);
-    }
-  }
+    void Promise.resolve().then(() => load());
+  }, [load]);
 
   async function restoreBackup() {
     if (restoreName === "" || restoreConfirm !== "ВОССТАНОВИТЬ") {
@@ -342,27 +295,6 @@ export function MaintenanceTab() {
         )}
       </section>
 
-      {/* ── Безопасность входов (Task 163 п.27) ── */}
-      <section className="rounded-[var(--radius-card)] border border-[var(--color-border)] bg-[var(--color-card)] p-5">
-        <h3 className="mb-1 text-base font-semibold text-[var(--color-heading)]">Безопасность входов</h3>
-        <label className="mt-2 flex cursor-pointer items-center gap-3 text-sm" data-testid="auto-block-row">
-          <input
-            type="checkbox"
-            checked={autoBlock === "1"}
-            onChange={(e) => void saveAutoBlock(e.target.checked)}
-            disabled={busy !== null || autoBlock === null}
-            className="accent-[var(--color-primary)]"
-          />
-          <span>
-            Авто-блок IP после <strong>10 неудачных входов</strong> за 15 минут
-            <span className="block text-xs text-[var(--color-muted)]">
-              Включайте осознанно: IP попадёт в блок-лист и потеряет доступ и к админке, и к витрине
-              (NAT-клиенты делят адрес). Журнал входов и ручная блокировка работают всегда.
-            </span>
-          </span>
-        </label>
-      </section>
-
       {/* ── База данных ── */}
       <section className="rounded-[var(--radius-card)] border border-[var(--color-border)] bg-[var(--color-card)] p-5">
         <h3 className="mb-1 text-base font-semibold text-[var(--color-heading)]">База данных</h3>
@@ -407,55 +339,6 @@ export function MaintenanceTab() {
               </table>
             </div>
           </>
-        )}
-      </section>
-
-      {/* ── Rate-limit монитор ── */}
-      <section className="rounded-[var(--radius-card)] border border-[var(--color-border)] bg-[var(--color-card)] p-5">
-        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-base font-semibold text-[var(--color-heading)]">Rate-limit (щит витрины)</h3>
-          <button
-            type="button"
-            onClick={() => void op("rlclear", "/admin/ratelimits/clear", undefined, "Все лимиты сброшены")}
-            disabled={busy !== null}
-            className={btn}
-            data-testid="rl-clear"
-          >
-            {busy === "rlclear" ? "…" : "Сбросить все лимиты"}
-          </button>
-        </div>
-        <p className="mb-3 text-xs text-[var(--color-muted)]">
-          Активные счётчики за сутки: маршрут, маска IP, попадания. Если кто-то ловит 429 — здесь видно кто.
-        </p>
-        {limits === null ? (
-          <p className="text-sm text-[var(--color-muted)]">Загружаем…</p>
-        ) : limits.length === 0 ? (
-          <p className="text-sm text-[var(--color-muted)]" data-testid="rl-empty">
-            Активных лимитов нет — щит молчит.
-          </p>
-        ) : (
-          <div className="max-h-56 overflow-y-auto">
-            <table className="w-full text-xs" data-testid="rl-table">
-              <thead>
-                <tr className="border-b border-[var(--color-border)] text-left text-[var(--color-muted)]">
-                  <th className="p-1.5">Маршрут</th>
-                  <th className="p-1.5">IP</th>
-                  <th className="p-1.5">Окно</th>
-                  <th className="p-1.5 text-right">Попадания</th>
-                </tr>
-              </thead>
-              <tbody>
-                {limits.map((l, i) => (
-                  <tr key={`${l.route}-${l.ip_mask}-${i}`} className="border-b border-[var(--color-border)] last:border-none">
-                    <td className="p-1.5 font-mono">{l.route}</td>
-                    <td className="p-1.5 font-mono">{l.ip_mask}</td>
-                    <td className="p-1.5">{l.window}</td>
-                    <td className="p-1.5 text-right">{l.hits}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
         )}
       </section>
 

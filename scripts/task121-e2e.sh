@@ -104,13 +104,17 @@ BUP=$(E "document.querySelector('[data-testid=\"health-backups\"]')?'YES':'NO'")
 PHPTXT=$(E "(function(){var c=document.querySelector('[data-testid=\"health-server\"]');return c?c.textContent.slice(0,40):'NONE';})()")
 echo "$PHPTXT" | grep -q "PHP" && ok "health: версия PHP показана [$PHPTXT]" || bad "PHP не показан: $PHPTXT"
 
-echo "── D. Пользователи: журнал входов ──"
-$AB open "$BASE/admin/users" >/dev/null 2>&1; sleep 4
-TABL=$(E "document.querySelector('[data-testid=\"users-tab-logins\"]')?'YES':'NO'")
-[ "$TABL" = "YES" ] && ok "вкладка «Журнал входов» есть" || bad "вкладки нет"
-$AB eval "document.querySelector('[data-testid=\"users-tab-logins\"]').click();'ok'" >/dev/null 2>&1; sleep 3
+echo "── D. Настройки → Безопасность: журнал входов (Task 164 перенёс с «Пользователей») ──"
+$AB open "$BASE/admin/settings" >/dev/null 2>&1; sleep 4
+TABSEC=$(E "document.querySelector('[data-testid=\"tab-security\"]')?'YES':'NO'")
+[ "$TABSEC" = "YES" ] && ok "вкладка «Безопасность» есть" || bad "вкладки нет"
+$AB eval "document.querySelector('[data-testid=\"tab-security\"]').click();'ok'" >/dev/null 2>&1; sleep 3
+$AB eval "document.querySelector('[data-testid=\"sec-sub-logins\"]').click();'ok'" >/dev/null 2>&1; sleep 3
 OKROW=$(E "document.querySelector('[data-testid=\"login-ok\"]')?'YES':'NO'")
 [ "$OKROW" = "YES" ] && ok "журнал: запись об успешном входе видна" || bad "нет успешных записей"
+$AB open "$BASE/admin/users" >/dev/null 2>&1; sleep 4
+TABLOLD=$(E "document.querySelector('[data-testid=\"users-tab-logins\"]')?'YES':'NO'")
+[ "$TABLOLD" = "NO" ] && ok "«Пользователи»: вкладки «Входы» больше нет (перенесена)" || bad "на Пользователях осталась вкладка Входы"
 
 echo "── E. Товары: серверная пагинация ──"
 $AB open "$BASE/admin/products" >/dev/null 2>&1; sleep 5

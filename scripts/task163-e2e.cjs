@@ -266,30 +266,45 @@ async function adminApi(base, path, opts = {}, token) {
     ? ok("аналитика: в воронке есть просмотры подарков")
     : bad(`аналитика: воронка пуста («${viewsText.trim()}»)`);
 
-  /* ── H. Настройки: «Обслуживание» и «Письма» ── */
+  /* ── H. Настройки: «Обслуживание», «Безопасность» и «Письма» (Task 164:
+        rate-limit и журнал входов переехали во вкладку «Безопасность») ── */
   await ap.goto(BASE + "/admin/settings", { waitUntil: "load", timeout: 30000 });
   await ap.locator('[data-testid="tab-maintenance"]').click();
   const maint = ap.locator('[data-testid="maintenance-tab"]');
   await maint.waitFor({ state: "visible", timeout: 15000 }).catch(() => {});
   const maintText = (await maint.textContent().catch(() => "")) || "";
-  maintText.includes("Резервные копии") && maintText.includes("Rate-limit") && maintText.includes("Фоновые задачи")
-    ? ok("обслуживание: бэкапы/БД/rate-limit/задачи на одной вкладке")
+  maintText.includes("Резервные копии") && maintText.includes("Фоновые задачи")
+    ? ok("обслуживание: бэкапы/БД/задачи на одной вкладке")
     : bad("обслуживание: секции не отрисовались");
+  maintText.includes("Rate-limit")
+    ? bad("обслуживание: rate-limit должен жить в «Безопасности» (Task 164)")
+    : ok("обслуживание: rate-limit больше не здесь (Task 164)");
   const rlTable = ap.locator('[data-testid="rl-table"], [data-testid="rl-empty"]');
-  (await rlTable.count()) > 0 ? ok("обслуживание: блок rate-limit отрисовался") : bad("обслуживание: rate-limit нет");
+  (await rlTable.count()) === 0 ? ok("обслуживание: блока rate-limit нет") : bad("обслуживание: rate-limit остался");
+  /* Безопасность: суб-вкладки, щит и журнал входов */
+  await ap.locator('[data-testid="tab-security"]').click();
+  const secTab = ap.locator('[data-testid="security-tab"]');
+  await secTab.waitFor({ state: "visible", timeout: 15000 }).catch(() => {});
+  (await ap.locator('[data-testid="sec-sub-2fa"]').count()) > 0 &&
+  (await ap.locator('[data-testid="sec-sub-logins"]').count()) > 0 &&
+  (await ap.locator('[data-testid="sec-sub-log"]').count()) > 0 &&
+  (await ap.locator('[data-testid="sec-sub-shield"]').count()) > 0
+    ? ok("безопасность: 4 суб-вкладки (2ФА/Входы/Журнал/Щит)")
+    : bad("безопасность: суб-вкладки не все");
+  await ap.locator('[data-testid="sec-sub-shield"]').click();
+  await ap.locator('[data-testid="rl-table"], [data-testid="rl-empty"]').first().waitFor({ state: "visible", timeout: 15000 }).catch(() => {});
+  const rlMoved = await ap.locator('[data-testid="rl-table"], [data-testid="rl-empty"]').count();
+  rlMoved > 0 ? ok("безопасность: щит rate-limit отрисовался") : bad("безопасность: rate-limit нет");
+  await ap.locator('[data-testid="sec-sub-logins"]').click();
+  await ap.waitForTimeout(1200);
+  const loginsText = await ap.textContent("body").catch(() => "");
+  loginsText.includes("Журнал входов") && loginsText.includes("Посетитель (lk_vid)")
+    ? ok("журнал входов: колонка «Посетитель (lk_vid)» в «Безопасности»")
+    : bad("журнал входов: колонки нет в «Безопасности»");
   await ap.locator('[data-testid="tab-mail"]').click();
   const mailTab = ap.locator('[data-testid="mail-templates-tab"]');
   await mailTab.waitFor({ state: "visible", timeout: 15000 }).catch(() => {});
   (await mailTab.count()) > 0 ? ok("письма: редактор шаблонов открылся") : bad("письма: вкладка не отрисовалась");
-
-  /* Журнал входов: колонки Task 163 на «Пользователях» (вкладка «Входы») */
-  await ap.goto(BASE + "/admin/users", { waitUntil: "load", timeout: 30000 });
-  await ap.locator('[data-testid="users-tab-logins"]').click();
-  await ap.waitForTimeout(1200);
-  const loginsText = await ap.textContent("body").catch(() => "");
-  loginsText.includes("Журнал входов") && loginsText.includes("Посетитель (lk_vid)")
-    ? ok("журнал входов: колонка «Посетитель (lk_vid)» на месте")
-    : bad("журнал входов: новой колонки нет");
 
   /* ── I. Мобильный 390 ── */
   const mctx = await browser.newContext({ viewport: { width: 390, height: 844 }, userAgent: HUMAN_UA, locale: "ru-RU" });
