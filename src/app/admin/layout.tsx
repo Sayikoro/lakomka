@@ -185,8 +185,20 @@ export default function AdminLayout({
 }) {
   const pathname = usePathname();
   const router = useRouter();
-  const [user, setUser] = useState<CurrentUser | null>(null);
-  const [checked, setChecked] = useState(false);
+  /* Аутентификация — атомарно на каждый pathname (Task 166):
+   * { path, status, user } одним объектом. Раньше user/checked были двумя
+   * независимыми стейтами: при переходе со страницы входа redirect-эффект
+   * видел СТАРЫЕ checked=true + user=null (после 401 на login) и откидывал
+   * на /admin/login?next=… раньше, чем приходил свежий /auth/me для нового
+   * раздела — после успешного входа панель возвращала на форму входа
+   * (второй ввод пароля «срабатывал»). Статус привязан к пути:
+   * чужой path = «loading», редирект только если проверка ЭТОЙ страницы
+   * вернула «anon». */
+  const [auth, setAuth] = useState<{
+    path: string;
+    status: "loading" | "ok" | "anon";
+    user: CurrentUser | null;
+  }>({ path: "", status: "loading", user: null });
   /* Выезжающее меню на экранах < lg (планшет/телефон) */
   const [menuOpen, setMenuOpen] = useState(false);
 
@@ -205,11 +217,10 @@ export default function AdminLayout({
         });
         const json = await res.json().catch(() => ({}));
         if (!alive) return;
-        setUser(res.ok ? (json.data ?? null) : null);
+        const u = res.ok ? (json.data ?? null) : null;
+        setAuth({ path: pathname, status: u ? "ok" : "anon", user: u });
       } catch {
-        if (alive) setUser(null);
-      } finally {
-        if (alive) setChecked(true);
+        if (alive) setAuth({ path: pathname, status: "anon", user: null });
       }
     })();
     return () => {
@@ -217,12 +228,20 @@ export default function AdminLayout({
     };
   }, [pathname]);
 
+  /* Результат проверки именно ЭТОЙ страницы: чужой path = ещё не проверено */
+  const pageAuth =
+    auth.path === pathname
+      ? auth
+      : { path: pathname, status: "loading" as const, user: null };
+  const user = pageAuth.user;
+  const checked = pageAuth.status !== "loading";
+
   /* Не авторизован и не на странице входа → редирект на вход */
   useEffect(() => {
-    if (checked && !user && !isLoginPage) {
+    if (pageAuth.status === "anon" && !isLoginPage) {
       router.replace(`/admin/login?next=${encodeURIComponent(pathname)}`);
     }
-  }, [checked, user, isLoginPage, pathname, router]);
+  }, [pageAuth.status, isLoginPage, pathname, router]);
 
   /* Esc закрывает выезжающее меню */
   useEffect(() => {
