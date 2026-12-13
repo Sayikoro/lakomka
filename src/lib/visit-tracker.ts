@@ -27,7 +27,16 @@
    Сервер по ним отличает ИИ-агентов с обычным Chrome-UA от людей.
    ============================================================ */
 
-type VisitEventType = "pageview" | "click" | "scroll" | "gift_view" | "cart_add" | "leave" | "gift_share";
+type VisitEventType =
+  | "pageview"
+  | "click"
+  | "scroll"
+  | "gift_view"
+  | "cart_add"
+  | "leave"
+  | "gift_share"
+  | "contact_click"
+  | "pdf_open";
 
 export interface VisitEvent {
   t: VisitEventType;
@@ -87,6 +96,9 @@ let pathStartedAt = 0;
 let maxScrollPct = 0;
 let scrollAttached = false;
 const lastGiftViewAt = new Map<string, number>();
+/* Task 163: троттлинг микро-конверсий (контакты/PDF) — не чаще раза
+   в минуту на цель, чтобы случайные повторные клики не раздували счёт */
+const lastMicroAt = new Map<string, number>();
 
 /* Task 134: отпечаток (снимается один раз при инициализации) и
    накопленные счётчики ввода (растут всю сессию, сервер берёт максимум). */
@@ -389,6 +401,46 @@ export function trackGiftView(slug: string, name: string): void {
     path: currentPath || `/product/${slug}`,
     gs: slug.slice(0, 200),
     gn: name.slice(0, 200),
+  });
+}
+
+/**
+ * Task 163 (п.18): клик по контакту (шторка «Связаться», футер).
+ * kind: phone | whatsapp | email | max — микроконверсия в аналитике:
+ * «сколько людей нажали телефон/WhatsApp» без привязки к заказу.
+ */
+export function trackContactClick(kind: string): void {
+  if (typeof window === "undefined" || !kind) return;
+  const key = `contact:${kind}`;
+  const now = Date.now();
+  const last = lastMicroAt.get(key) ?? 0;
+  if (now - last < 60_000) return;
+  lastMicroAt.set(key, now);
+  push({
+    t: "contact_click",
+    path: currentPath || location.pathname,
+    m: { kind: kind.slice(0, 40) },
+  });
+}
+
+/**
+ * Task 163 (п.18): открытие PDF-каталога/сертификата с витрины.
+ * alias — служебный алиас документа, title — человекочитаемое имя.
+ */
+export function trackPdfOpen(alias: string, title: string): void {
+  if (typeof window === "undefined" || !alias) return;
+  const key = `pdf:${alias}`;
+  const now = Date.now();
+  const last = lastMicroAt.get(key) ?? 0;
+  if (now - last < 60_000) return;
+  lastMicroAt.set(key, now);
+  push({
+    t: "pdf_open",
+    path: currentPath || location.pathname,
+    m: {
+      alias: alias.slice(0, 100),
+      title: title.slice(0, 200),
+    },
   });
 }
 

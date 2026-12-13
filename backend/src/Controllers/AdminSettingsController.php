@@ -31,6 +31,24 @@ class AdminSettingsController
         /* витрина: Яндекс.Метрика — встраиваемый блок целиком (Task 114).
            Задан → используется вместо ym_id; хранится как есть (HTML+script). */
         'metrika_code',
+        /* Task 163 (п.39): ссылка «встроить виджет» Метрики — iframe виджета
+           в админ-аналитике для сверки с собственной статистикой. */
+        'metrica_embed_url',
+        /* Task 163 (п.27): авто-блок IP в блок-лист после 10 неудачных входов
+           за 15 минут ('1' = включено, по умолчанию выключено) */
+        'auto_block_logins',
+        /* Task 163 (п.36): шаблоны писем (темы и вступления/абзацы).
+           Пустые = встроенные тексты Mailer. */
+        'mail_tpl_order_admin_subject',
+        'mail_tpl_order_admin_intro',
+        'mail_tpl_order_customer_subject',
+        'mail_tpl_order_customer_intro',
+        'mail_tpl_status_confirmed_subject',
+        'mail_tpl_status_confirmed_body',
+        'mail_tpl_status_shipped_subject',
+        'mail_tpl_status_shipped_body',
+        'mail_tpl_status_cancelled_subject',
+        'mail_tpl_status_cancelled_body',
         /* Telegram-уведомления о заказах (Task 108): токен — секрет,
            маскируется как smtp_pass; chat_id — число или @username канала */
         'tg_bot_token',
@@ -176,7 +194,7 @@ class AdminSettingsController
     public static function publicShow(PDO $pdo): void
     {
         $rows = $pdo->query(
-            "SELECT key, value FROM settings WHERE key IN ('hero_image','hero_slider_enabled','hero_slides','product_card_template','card_video_enabled','ym_id','metrika_code','snow_enabled','snow_count','snow_count_mobile','snow_speed','snow_size','snow_color','snow_flake','newyear_counter_enabled','quick_view_enabled','brands_gallery') OR key LIKE 'text_%'"
+            "SELECT key, value FROM settings WHERE key IN ('hero_image','hero_slider_enabled','hero_slides','product_card_template','card_video_enabled','ym_id','metrika_code','metrica_embed_url','snow_enabled','snow_count','snow_count_mobile','snow_speed','snow_size','snow_color','snow_flake','newyear_counter_enabled','quick_view_enabled','brands_gallery') OR key LIKE 'text_%'"
         )->fetchAll();
         $map = [];
         foreach ($rows as $r) {
@@ -391,6 +409,29 @@ class AdminSettingsController
                 jsonResponse(['error' => 'metrika_code: в блоке не найдено mc.yandex.ru — вставьте код счётчика целиком, как его даёт Яндекс.Метрика'], 422);
             }
             $data['metrika_code'] = $code;
+        }
+        /* Task 163 (п.39): ссылка «встроить виджет» Метрики — только
+           metrica.yandex.ru (иначе в iframe админки попадёт чужой сайт) */
+        if (isset($data['metrica_embed_url'])) {
+            $mu = trim((string)$data['metrica_embed_url']);
+            if ($mu !== '' && !preg_match('#^https://metrica\.yandex\.ru/#', $mu)) {
+                jsonResponse(['error' => 'metrica_embed_url: ожидается ссылка вида https://metrica.yandex.ru/… (кнопка «Встроить виджет» в Метрике)'], 422);
+            }
+            $data['metrica_embed_url'] = mb_substr($mu, 0, 500);
+        }
+        /* Task 163 (п.27): авто-блок после перебора паролей */
+        if (isset($data['auto_block_logins'])
+            && !in_array((string)$data['auto_block_logins'], ['0', '1'], true)) {
+            jsonResponse(['error' => 'auto_block_logins: 0 | 1'], 422);
+        }
+        /* Task 163 (п.36): шаблоны писем — длина с запасом, HTML в тексте
+           разрешён (владелец управляет своим контентом), но не тысячи строк */
+        foreach (self::KEYS as $tplKey) {
+            if (!str_starts_with((string)$tplKey, 'mail_tpl_')) continue;
+            if (!array_key_exists($tplKey, $data)) continue;
+            if (mb_strlen((string)$data[$tplKey]) > 2000) {
+                jsonResponse(['error' => "$tplKey: текст длиннее 2000 символов"], 422);
+            }
         }
         /* Telegram (Task 108): пустой токен = не менять (как smtp_pass);
            вставленная маска — честная ошибка; формат 123456789:AA… проверяем

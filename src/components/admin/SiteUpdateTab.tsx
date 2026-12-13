@@ -485,6 +485,24 @@ export function SiteUpdateTab() {
                   : `Скачать и установить ${gh.asset.version}`}
             </button>
           )}
+          {/* Task 163 (п.35): «пересборка витрины» — переустановить последнюю
+              сборку с GitHub, даже когда она уже стоит (протухший кэш, битые
+              файлы витрины). Тот же путь скачивание→применение. */}
+          {gh?.asset && !gh.update_available && (
+            <button
+              type="button"
+              onClick={installGithub}
+              disabled={ghBusy}
+              data-testid="reinstall-current"
+              className="rounded-[var(--radius-btn)] border border-[var(--color-border)] px-6 py-2 text-sm font-medium text-[var(--color-heading)] transition hover:border-[var(--color-primary)] hover:text-[var(--color-primary)] disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {ghStage === "downloading"
+                ? "Скачиваем с GitHub…"
+                : ghStage === "applying"
+                  ? "Переустанавливаем…"
+                  : `Переустановить текущую (${gh.asset.version})`}
+            </button>
+          )}
         </div>
 
         {ghBusy && (

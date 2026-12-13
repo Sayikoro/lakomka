@@ -28,6 +28,8 @@ export interface AdminSettings {
   ym_id: string;
   /* Встраиваемый блок Метрики целиком (Task 114), пусто = блока нет */
   metrika_code: string;
+  /* Task 163 (п.39): URL «встроить виджет» из Метрики — iframe в админ-аналитике */
+  metrica_embed_url: string;
   /* Telegram-уведомления (Task 108) */
   tg_bot_token: string;
   tg_bot_token_set: boolean;
@@ -80,6 +82,7 @@ const DEFAULTS: AdminSettings = {
   card_video_enabled: "1",
   ym_id: "",
   metrika_code: "",
+  metrica_embed_url: "",
   tg_bot_token: "",
   tg_bot_token_set: false,
   tg_chat_id: "",

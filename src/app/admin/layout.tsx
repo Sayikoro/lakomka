@@ -31,6 +31,7 @@ import { DownloadsProvider } from "@/components/admin/downloads/Downloads";
 import { NewOrdersBadge, UpdateBadge } from "@/components/admin/AdminIndicators";
 import { ThemeToggle } from "@/components/admin/ThemeToggle";
 import { AdminFeedbackProvider } from "@/components/admin/Feedback";
+import { GlobalSearch } from "@/components/admin/GlobalSearch";
 import {
   IconAnalytics,
   IconBox,
@@ -106,6 +107,12 @@ const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
         roles: ["super_admin", "editor"],
       },
       {
+        href: "/admin/banners",
+        label: "Баннеры",
+        icon: IconText,
+        roles: ["super_admin", "editor"],
+      },
+      {
         href: "/admin/page-texts",
         label: "Текст на страницах",
         icon: IconText,
@@ -147,6 +154,7 @@ const PAGE_TITLES: { prefix: string; title: string }[] = [
   { prefix: "/admin/products", title: "Товары" },
   { prefix: "/admin/weight-recipes", title: "Рецепты" },
   { prefix: "/admin/candies", title: "Конфеты" },
+  { prefix: "/admin/banners", title: "Баннеры" },
   { prefix: "/admin/pdf", title: "PDF" },
   { prefix: "/admin/files", title: "Файлы" },
   { prefix: "/admin/page-texts", title: "Текст на страницах" },
@@ -372,6 +380,9 @@ export default function AdminLayout({
           <p className="min-w-0 flex-1 truncate text-[15px] font-semibold text-[var(--color-heading)] sm:flex-none">
             {pageTitle(pathname)}
           </p>
+
+          {/* Task 163 (п.41): глобальный поиск — товары/заказы/клиенты */}
+          <GlobalSearch />
 
           <div className="ml-auto flex shrink-0 items-center gap-2">
             <UpdateBadge isSuperAdmin={user?.role === "super_admin"} />

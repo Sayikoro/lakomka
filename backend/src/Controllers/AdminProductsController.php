@@ -67,6 +67,19 @@ class AdminProductsController
             $where .= " AND deleted_at IS NULL AND show_in_catalog = 1 AND is_published = 1 AND type IN ('simple','bundle')";
         } elseif ($filter === 'hidden') {
             $where .= ' AND deleted_at IS NULL AND (show_in_catalog = 0 OR is_published = 0)';
+        } elseif ($filter === 'drafts') {
+            /* Task 163 (п.7): черновики — товары с is_published = 0: их нет
+             * на витрине ни в каком виде, готовятся к празднику заранее. */
+            $where .= ' AND deleted_at IS NULL AND is_published = 0';
+        } elseif ($filter === 'no_photo') {
+            /* Task 163 (п.46): чек-лист здоровья ведёт сюда — опубликованные
+             * подарки без картинок (частей набора-конфет не считаем). */
+            $where .= " AND deleted_at IS NULL AND is_published = 1 AND type != 'recipe'
+                        AND NOT EXISTS (SELECT 1 FROM product_images pi
+                                        WHERE pi.product_id = products.id AND pi.media_type = 'image')";
+        } elseif ($filter === 'no_price') {
+            /* Task 163 (п.46): опубликованные подарки с нулевой ценой */
+            $where .= " AND deleted_at IS NULL AND is_published = 1 AND type != 'recipe' AND price_kopecks <= 0";
         } elseif ($filter === 'bundles') {
             $where .= " AND deleted_at IS NULL AND type = 'bundle'";
         } elseif ($filter === 'simple') {

@@ -17,6 +17,10 @@ function LoginForm() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  /* Task 163 (п.26): двухфакторка — вторая ступень входа.
+     Сервер отвечает 428 с totp_required после верного пароля. */
+  const [totpRequired, setTotpRequired] = useState(false);
+  const [totp, setTotp] = useState("");
   /* Первый запуск сайта: суперадмин создан с дефолтным паролем — показываем
    * подсказку, пока владелец не сменит пароль (после смены исчезает). */
   const [firstRun, setFirstRun] = useState(false);
@@ -48,11 +52,16 @@ function LoginForm() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify(totpRequired ? { email, password, totp } : { email, password }),
       });
       const json = await res.json();
       if (!res.ok) {
-        setError(json.error ?? "Не удалось войти");
+        if (json.totp_required) {
+          setTotpRequired(true);
+          setError(null);
+        } else {
+          setError(json.error ?? "Не удалось войти");
+        }
         return;
       }
       router.push(next);
@@ -185,9 +194,34 @@ function LoginForm() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
-              autoFocus
               className="mb-4 w-full"
             />
+
+            {totpRequired && (
+              <>
+                <label
+                  className="mb-1 block text-sm font-medium text-[var(--color-heading)]"
+                  htmlFor="login-totp"
+                >
+                  Код двухфакторной проверки
+                </label>
+                <input
+                  id="login-totp"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  value={totp}
+                  onChange={(e) => setTotp(e.target.value)}
+                  placeholder="6 цифр из приложения"
+                  autoFocus
+                  required
+                  data-testid="login-totp"
+                  className="mb-4 w-full tracking-[0.3em]"
+                />
+                <p className="-mt-2 mb-4 text-xs text-[var(--color-muted)]">
+                  Код из приложения-аутентификатора, привязанного к вашему аккаунту.
+                </p>
+              </>
+            )}
 
             {error && (
               <div className="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">

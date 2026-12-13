@@ -28,6 +28,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import Image from "next/image";
 import { createPortal } from "react-dom";
 
 /* ============================== ТОСТЫ =============================== */
@@ -139,6 +140,10 @@ interface ConfirmOptions {
   cancelLabel?: string;
   /** Красная кнопка и иконка — для удаления/блокировки */
   danger?: boolean;
+  /* Task 163 (п.45): контекстное подтверждение — фото и название
+   * удаляемого прямо в диалоге, чтобы не удалить похожую позицию. */
+  imageUrl?: string;
+  imageAlt?: string;
 }
 
 interface ConfirmCtx {
@@ -194,14 +199,25 @@ function ConfirmDialog({
         className="relative w-full max-w-sm rounded-[var(--radius-card)] bg-[var(--color-card)] p-5 shadow-xl"
       >
         <div className="flex items-start gap-3">
-          {options.danger && (
-            <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-red-50 text-red-600">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" />
-                <line x1="12" x2="12" y1="9" y2="13" />
-                <line x1="12" x2="12.01" y1="17" y2="17" />
-              </svg>
-            </span>
+          {options.imageUrl ? (
+            <Image
+              src={options.imageUrl}
+              alt={options.imageAlt ?? ""}
+              width={56}
+              height={56}
+              className="h-14 w-14 shrink-0 rounded-lg border border-[var(--color-border)] object-cover"
+              unoptimized
+            />
+          ) : (
+            options.danger && (
+              <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-red-50 text-red-600">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                  <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" />
+                  <line x1="12" x2="12" y1="9" y2="13" />
+                  <line x1="12" x2="12.01" y1="17" y2="17" />
+                </svg>
+              </span>
+            )
           )}
           <div className="min-w-0">
             <h2 className="text-base font-semibold text-[var(--color-heading)]">

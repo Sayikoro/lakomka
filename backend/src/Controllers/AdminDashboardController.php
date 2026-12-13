@@ -91,9 +91,15 @@ class AdminDashboardController
 
     /**
      * GET /api/admin/dashboard/alerts
+     * Task 163 (п.20): к письмам и остаткам добавлены аномалии трафика —
+     * всплеск визитов (сегодня втрое выше среднего за прошлую неделю),
+     * доля ботов, давление rate-limit и всплеск неудачных входов.
      * Ответ: {data: {
-     *   emails_failed: {count, latest: [{id, order_number, customer_name, created_at}]},
-     *   low_stock: {count, threshold, items: [{id, name, type, stock_qty}]}
+     *   emails_failed: {count, latest: [...]},
+     *   low_stock: {count, threshold, items: [...]},
+     *   traffic: {sessions_today, humans_today, bots_today,
+     *             week_avg_sessions, spike, bot_share, bot_share_high,
+     *             rate_limit_hits, logins_failed_24h}
      * }}
      */
     public static function alerts(PDO $pdo): void
@@ -143,9 +149,193 @@ class AdminDashboardController
         );
         $lowCountStmt->execute([$threshold]);
 
+        /* Task 163 (п.20): аномалии трафика.
+           Сегодня (с полуночи) против среднего дня прошлой недели. */
+        $todayStart = date('Y-m-d') . 'T00:00:00';
+        $weekStart = date('c', strtotime('-7 days', strtotime('today') - 7 * 86400));
+        $weekEnd = date('c', strtotime('today') - 1); // до начала сегодня
+
+        $t = $pdo->prepare(
+            "SELECT COUNT(*) sessions,
+                    SUM(CASE WHEN is_bot = 0 THEN 1 ELSE 0 END) humans,
+                    SUM(CASE WHEN is_bot = 1 THEN 1 ELSE 0 END) bots
+             FROM visit_sessions WHERE first_seen >= ?"
+        );
+        $t->execute([$todayStart]);
+        $today = $t->fetch() ?: [];
+
+        $w = $pdo->prepare(
+            "SELECT COUNT(*) sessions FROM visit_sessions WHERE first_seen >= ? AND first_seen <= ?"
+        );
+        $w->execute([$weekStart, $weekEnd]);
+        $weekSessions = (int)$w->fetchColumn();
+        $weekAvg = $weekSessions > 0 ? $weekSessions / 7.0 : 0.0;
+
+        $sessionsToday = (int)($today['sessions'] ?? 0);
+        $humansToday = (int)($today['humans'] ?? 0);
+        $botsToday = (int)($today['bots'] ?? 0);
+        // Всплеск: сегодня уже ≥3× среднего дня прошлой недели (и день ещё идёт)
+        $spike = $weekAvg > 0 && $sessionsToday >= max(10, (int)ceil($weekAvg * 3));
+
+        $botShare = $sessionsToday > 0 ? (int)round($botsToday * 100 / $sessionsToday) : 0;
+
+        /* Давление rate-limit: сколько bucket'ов обновлялось за последний час */
+        $rlHits = 0;
+        try {
+            $rlHits = (int)$pdo->query(
+                "SELECT COUNT(*) FROM rate_limits WHERE updated_at > datetime('now', '-1 hour')"
+            )->fetchColumn();
+        } catch (Throwable $e) {
+            $rlHits = 0;
+        }
+
+        /* Неудачные входы за сутки — всплеск может значить перебор пароля */
+        $loginsFailed = 0;
+        try {
+            $loginsFailed = (int)$pdo->query(
+                "SELECT COUNT(*) FROM login_attempts WHERE success = 0 AND created_at > datetime('now', '-1 day')"
+            )->fetchColumn();
+        } catch (Throwable $e) {
+            $loginsFailed = 0;
+        }
+
         jsonResponse(['data' => [
             'emails_failed' => ['count' => $emailCount, 'latest' => $latest],
             'low_stock' => ['count' => (int)$lowCountStmt->fetchColumn(), 'threshold' => $threshold, 'items' => $lowItems],
+            'traffic' => [
+                'sessions_today' => $sessionsToday,
+                'humans_today' => $humansToday,
+                'bots_today' => $botsToday,
+                'week_avg_sessions' => $weekAvg > 0 ? (int)round($weekAvg) : 0,
+                'spike' => $spike,
+                'bot_share' => $botShare,
+                'bot_share_high' => $sessionsToday >= 10 && $botShare >= 60,
+                'rate_limit_hits' => $rlHits,
+                'rate_limit_pressure' => $rlHits >= 50,
+                'logins_failed_24h' => $loginsFailed,
+            ],
         ]]);
+    }
+
+    /* ==================== ЧЕК-ЛИСТ ЗДОРОВЬЯ ========================= */
+
+    /**
+     * GET /api/admin/dashboard/checklist — Task 163 (п.46): автоматический
+     * список «что в магазине не в порядке». Система находит проблемы до
+     * покупателей: товары без фото/цены/описания, черновики, бэкап старше
+     * интервала, база новее бэкапа, зависшие письма, неудачные входы.
+     * Каждый пункт — счётчик + ссылка на раздел, где это чинить.
+     */
+    public static function checklist(PDO $pdo): void
+    {
+        Auth::requireAuth();
+
+        $items = [];
+
+        $q = static function (string $sql, array $params = []) use ($pdo): int {
+            try {
+                $st = $pdo->prepare($sql);
+                $st->execute($params);
+                return (int)$st->fetchColumn();
+            } catch (Throwable $e) {
+                return 0;
+            }
+        };
+
+        $noPhoto = $q(
+            "SELECT COUNT(*) FROM products p
+             WHERE p.deleted_at IS NULL AND p.is_published = 1 AND p.type != 'recipe'
+               AND NOT EXISTS (SELECT 1 FROM product_images pi WHERE pi.product_id = p.id AND pi.media_type = 'image')"
+        );
+        if ($noPhoto > 0) {
+            $items[] = ['key' => 'no_photo', 'count' => $noPhoto,
+                'label' => 'опубликованных подарков без фото', 'href' => '/admin/products?filter=no_photo', 'severity' => 'warn'];
+        }
+
+        $noPrice = $q(
+            "SELECT COUNT(*) FROM products
+             WHERE deleted_at IS NULL AND is_published = 1 AND type != 'recipe' AND price_kopecks <= 0"
+        );
+        if ($noPrice > 0) {
+            $items[] = ['key' => 'no_price', 'count' => $noPrice,
+                'label' => 'опубликованных подарков без цены', 'href' => '/admin/products?filter=no_price', 'severity' => 'warn'];
+        }
+
+        $noDesc = $q(
+            "SELECT COUNT(*) FROM products
+             WHERE deleted_at IS NULL AND is_published = 1 AND type != 'recipe'
+               AND (description IS NULL OR description = '')"
+        );
+        if ($noDesc > 0) {
+            $items[] = ['key' => 'no_description', 'count' => $noDesc,
+                'label' => 'подарков без описания', 'href' => '/admin/products', 'severity' => 'info'];
+        }
+
+        $drafts = $q(
+            "SELECT COUNT(*) FROM products WHERE deleted_at IS NULL AND is_published = 0"
+        );
+        if ($drafts > 0) {
+            $items[] = ['key' => 'drafts', 'count' => $drafts,
+                'label' => 'черновиков ждут публикации', 'href' => '/admin/products?filter=drafts', 'severity' => 'info'];
+        }
+
+        $ordersNew = $q("SELECT COUNT(*) FROM orders WHERE status = 'new'");
+        if ($ordersNew > 0) {
+            $items[] = ['key' => 'orders_new', 'count' => $ordersNew,
+                'label' => 'новых заказов ждут подтверждения', 'href' => '/admin/orders', 'severity' => 'warn'];
+        }
+
+        $emailsFailed = $q('SELECT COUNT(*) FROM orders WHERE email_sent = 0');
+        if ($emailsFailed > 0) {
+            $items[] = ['key' => 'emails_failed', 'count' => $emailsFailed,
+                'label' => 'писем клиенту не ушло', 'href' => '/admin/orders?email=0', 'severity' => 'warn'];
+        }
+
+        /* Бэкап: старше интервала или база новее снимка */
+        $interval = 3;
+        $st = $pdo->prepare("SELECT value FROM settings WHERE key = 'backup_interval_days'");
+        $st->execute();
+        $row = $st->fetch();
+        if ($row && (int)$row['value'] > 0) $interval = (int)$row['value'];
+
+        $lastBackupTime = 0;
+        require_once __DIR__ . '/../Paths.php';
+        foreach (glob(Paths::backupsDir() . '/*.sqlite') ?: [] as $f) {
+            $m = @filemtime($f);
+            if ($m && $m > $lastBackupTime) $lastBackupTime = $m;
+        }
+        $dbFile = dirname(__DIR__) . '/../storage/database.sqlite';
+        $dbMtime = is_file($dbFile) ? (int)@filemtime($dbFile) : 0;
+
+        if ($lastBackupTime === 0) {
+            $items[] = ['key' => 'no_backup', 'count' => 1,
+                'label' => 'резервных копий нет вообще', 'href' => '/admin/settings?tab=health', 'severity' => 'warn'];
+        } else {
+            $ageDays = (int)floor((time() - $lastBackupTime) / 86400);
+            if ($ageDays > $interval) {
+                $items[] = ['key' => 'backup_old', 'count' => $ageDays,
+                    'label' => 'суток с последнего бэкапа (интервал: ' . $interval . ')', 'href' => '/admin/settings?tab=health', 'severity' => 'warn'];
+            }
+            if ($dbMtime > $lastBackupTime) {
+                $items[] = ['key' => 'backup_stale', 'count' => 1,
+                    'label' => 'база изменена позже последнего бэкапа', 'href' => '/admin/settings?tab=health', 'severity' => 'info'];
+            }
+        }
+
+        $loginsFailed = $q(
+            "SELECT COUNT(*) FROM login_attempts WHERE success = 0 AND created_at > datetime('now', '-1 day')"
+        );
+        if ($loginsFailed > 0) {
+            $items[] = ['key' => 'logins_failed', 'count' => $loginsFailed,
+                'label' => 'неудачных попыток входа за сутки', 'href' => '/admin/users?tab=logins', 'severity' => 'warn'];
+        }
+
+        $bots = $q("SELECT COUNT(*) FROM bot_hits WHERE last_seen > datetime('now', '-1 day')");
+        if ($bots > 0) {
+            $items[] = ['key' => 'bots_24h', 'count' => $bots,
+                'label' => 'обращений ботов за сутки', 'href' => '/admin/analytics', 'severity' => 'info'];
+        }
+
+        jsonResponse(['data' => ['items' => $items]]);
     }
 }

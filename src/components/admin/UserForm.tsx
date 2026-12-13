@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useFormDraft } from "./useFormDraft";
 
 export interface UserFormValues {
   id?: number;
@@ -30,6 +31,21 @@ export function UserForm({ mode, initial }: Props) {
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  /* Task 163 (п.44): автосохранение черновика формы (как у товара) —
+     случайный reload больше не теряет заполненные поля */
+  const draftKey = mode === "edit" && initial?.id ? `lk_draft_user_${initial.id}` : "lk_draft_user_new";
+  const draft = useFormDraft<UserFormValues>(draftKey, form);
+  const draftAppliedRef = useRef(false);
+  const [draftRestored, setDraftRestored] = useState(false);
+  useEffect(() => {
+    if (draftAppliedRef.current || !draft.hasDraft) return;
+    draftAppliedRef.current = true;
+    void Promise.resolve().then(() => {
+      if (draft.draftValues) setForm((f) => ({ ...f, ...draft.draftValues }));
+      setDraftRestored(true);
+    });
+  }, [draft]);
 
   function set<K extends keyof UserFormValues>(k: K, v: UserFormValues[K]) {
     setForm((f) => ({ ...f, [k]: v }));
@@ -68,10 +84,12 @@ export function UserForm({ mode, initial }: Props) {
       }
 
       if (mode === "create") {
+        draft.clear();
         router.push("/admin/users");
       } else {
         setPassword("");
         setSaved(true);
+        draft.clear();
         router.refresh();
       }
     } catch {
@@ -90,6 +108,21 @@ export function UserForm({ mode, initial }: Props) {
       onSubmit={submit}
       className="space-y-5 rounded-[var(--radius-card)] border border-[var(--color-border)] bg-[var(--color-card)] p-6"
     >
+      {draftRestored && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-800">
+          <span>Восстановлен несохранённый черновик формы.</span>
+          <button
+            type="button"
+            onClick={() => {
+              draft.clear();
+              setDraftRestored(false);
+            }}
+            className="underline underline-offset-2 hover:no-underline"
+          >
+            Сбросить черновик
+          </button>
+        </div>
+      )}
       <div>
         <label className={label}>Email *</label>
         <input

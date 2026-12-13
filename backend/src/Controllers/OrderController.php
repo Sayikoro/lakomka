@@ -117,13 +117,21 @@ class OrderController
                 STR_PAD_LEFT
             );
 
+            /* Task 163 (п.16): кука постоянного посетителя lk_vid —
+               связь заказа с воронкой (визит → товар → корзина → заказ).
+               Кука случайная, личных данных не несёт. */
+            $visitorVid = trim((string)($_COOKIE['lk_vid'] ?? ''));
+            if (preg_match('/^[A-Za-z0-9_-]{8,64}$/', $visitorVid) !== 1) {
+                $visitorVid = null;
+            }
+
             // Шифруем PII перед сохранением
             $insertOrder = $pdo->prepare(
                 'INSERT INTO orders
                     (order_number, customer_name, customer_phone, customer_phone_hash,
                      customer_email, delivery_method, address, comment,
-                     total_kopecks, status)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+                     total_kopecks, status, visitor_vid)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
             );
             $insertOrder->execute([
                 $orderNumber,
@@ -136,6 +144,7 @@ class OrderController
                 $comment !== '' ? Crypto::encrypt($comment) : null,
                 $total,
                 'new',
+                $visitorVid,
             ]);
 
             $orderId = (int)$pdo->lastInsertId();

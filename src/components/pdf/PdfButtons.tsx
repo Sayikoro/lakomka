@@ -8,6 +8,7 @@
 
 import { useEffect, useState } from "react";
 import { PdfViewerModal } from "./PdfViewerModal";
+import { trackPdfOpen } from "@/lib/visit-tracker";
 
 export interface PdfDocInfo {
   alias: string;
@@ -66,7 +67,16 @@ export function ViewCatalogsButton({
 
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} className={className}>
+      <button
+        type="button"
+        onClick={() => {
+          /* Task 163 (п.18): микроконверсия «открыл каталог» */
+          const doc = docs?.[tab];
+          if (doc) trackPdfOpen(doc.alias, doc.title);
+          setOpen(true);
+        }}
+        className={className}
+      >
         {children}
       </button>
 
@@ -121,7 +131,16 @@ export function PdfOpenButton({
 
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} className={className}>
+      <button
+        type="button"
+        onClick={() => {
+          /* Task 163 (п.18): микроконверсия «открыл PDF» */
+          const doc = docs?.[alias];
+          if (doc) trackPdfOpen(doc.alias, title);
+          setOpen(true);
+        }}
+        className={className}
+      >
         {children}
       </button>
 

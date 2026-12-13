@@ -32,6 +32,7 @@ import Link from "next/link";
 import { DualSlider, SORT_OPTIONS, priceLabel, weightLabel } from "@/components/ui/DualSlider";
 import type { SortKey } from "@/components/ui/DualSlider";
 import { SmartImg } from "@/components/ui/SmartImg";
+import { useConfirm } from "@/components/admin/Feedback";
 import { mockCategories } from "@/lib/mock-data";
 import type { AdminProduct } from "@/app/admin/products/page";
 
@@ -49,7 +50,7 @@ interface Props {
   reload?: () => void | Promise<void>;
 }
 
-type Filter = "all" | "catalog" | "hidden" | "bundles" | "simple" | "recipe" | "deleted" | "low_stock";
+type Filter = "all" | "catalog" | "hidden" | "drafts" | "no_photo" | "no_price" | "bundles" | "simple" | "recipe" | "deleted" | "low_stock";
 
 const TYPE_LABEL: Record<string, string> = {
   simple: "Товар",
@@ -78,6 +79,8 @@ function pageNumbers(current: number, total: number): number[] {
 }
 
 export function ProductsTable({ initialProducts, reload }: Props) {
+  /* Task 163 (п.45): контекстные подтверждения (тосты/диалоги Task 152) */
+  const { confirm } = useConfirm();
   /* Task 121: данные — С СЕРВЕРА страницами. initialProducts (легаси-
    * ответ родителя) используется только для первой отрисовки, пока не
    * отработал собственный запрос (ownDataRef). */
@@ -95,10 +98,13 @@ export function ProductsTable({ initialProducts, reload }: Props) {
     if (filterFromUrlRef.current) return;
     filterFromUrlRef.current = true;
     const f = new URLSearchParams(window.location.search).get("filter");
-    if (f === "low_stock") {
+    /* Task 163: чек-лист здоровья ведёт на /admin/products?filter=… —
+       принимаем любой валидный фильтр, не только low_stock */
+    const valid: Filter[] = ["all", "catalog", "hidden", "drafts", "no_photo", "no_price", "simple", "bundles", "recipe", "low_stock", "deleted"];
+    if (f && (valid as string[]).includes(f)) {
       /* Миктотаск: синхронный setState в эффекте — react-hooks/set-state-in-effect. */
       void Promise.resolve().then(() => {
-        setFilter("low_stock");
+        setFilter(f as Filter);
         setPage(1);
       });
     }
@@ -556,6 +562,9 @@ export function ProductsTable({ initialProducts, reload }: Props) {
           <option value="all">Все</option>
           <option value="catalog">В каталоге</option>
           <option value="hidden">Скрытые</option>
+          <option value="drafts">Черновики</option>
+          <option value="no_photo">Без фото</option>
+          <option value="no_price">Без цены</option>
           <option value="simple">Только товары</option>
           <option value="bundles">Только наборы</option>
           <option value="recipe">Только конфеты</option>
@@ -986,23 +995,34 @@ export function ProductsTable({ initialProducts, reload }: Props) {
                         </button>
                         <button
                           onClick={() => {
-                            if (!confirm(`Удалить «${p.name}» НАВСЕГДА? Вернуть будет нельзя.`)) return;
-                            (async () => {
-                              try {
-                                const res = await fetch(`${apiUrl}/admin/products/${p.id}?force=1`, {
-                                  method: "DELETE",
-                                  credentials: "include",
-                                });
-                                const json = await res.json();
-                                if (!res.ok) {
-                                  setError(json.error ?? "Не удалось удалить");
-                                  return;
+                            /* Task 163 (п.45): контекстное подтверждение —
+                               видно название и фото, чтобы не стереть похожую позицию */
+                            void confirm({
+                              title: "Удалить навсегда?",
+                              message: `«${p.name}» будет стёрт из базы без возможности вернуть. Вернуть будет нельзя.`,
+                              confirmLabel: "Удалить навсегда",
+                              danger: true,
+                              imageUrl: typeof p.thumb === "string" && p.thumb !== "" ? p.thumb : undefined,
+                              imageAlt: p.name,
+                            }).then((ok) => {
+                              if (!ok) return;
+                              (async () => {
+                                try {
+                                  const res = await fetch(`${apiUrl}/admin/products/${p.id}?force=1`, {
+                                    method: "DELETE",
+                                    credentials: "include",
+                                  });
+                                  const json = await res.json();
+                                  if (!res.ok) {
+                                    setError(json.error ?? "Не удалось удалить");
+                                    return;
+                                  }
+                                  reloadSelf();
+                                } catch {
+                                  setError("Ошибка сети");
                                 }
-                                reloadSelf();
-                              } catch {
-                                setError("Ошибка сети");
-                              }
-                            })();
+                              })();
+                            });
                           }}
                           className="text-xs text-[var(--color-muted)] hover:text-red-600"
                         >

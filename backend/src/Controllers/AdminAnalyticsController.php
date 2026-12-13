@@ -45,7 +45,9 @@ class AdminAnalyticsController
                     SUM(CASE WHEN type = 'pageview' THEN 1 ELSE 0 END) pageviews,
                     SUM(CASE WHEN type = 'click' THEN 1 ELSE 0 END) clicks,
                     SUM(CASE WHEN type = 'gift_view' THEN 1 ELSE 0 END) gift_views,
-                    SUM(CASE WHEN type = 'cart_add' THEN 1 ELSE 0 END) cart_adds
+                    SUM(CASE WHEN type = 'cart_add' THEN 1 ELSE 0 END) cart_adds,
+                    SUM(CASE WHEN type = 'contact_click' THEN 1 ELSE 0 END) contact_clicks,
+                    SUM(CASE WHEN type = 'pdf_open' THEN 1 ELSE 0 END) pdf_opens
              FROM visit_events WHERE created_at >= ? AND created_at <= ?"
         );
         $e->execute([$cutoff, $upper]);
@@ -117,6 +119,8 @@ class AdminAnalyticsController
                 'clicks' => (int)($ev['clicks'] ?? 0),
                 'gift_views' => (int)($ev['gift_views'] ?? 0),
                 'cart_adds' => (int)($ev['cart_adds'] ?? 0),
+                'contact_clicks' => (int)($ev['contact_clicks'] ?? 0),
+                'pdf_opens' => (int)($ev['pdf_opens'] ?? 0),
             ],
             'today' => [
                 'sessions' => (int)($todayRow['sessions'] ?? 0),
@@ -125,11 +129,120 @@ class AdminAnalyticsController
             ],
             'blocked_ips' => $blocked,
             'visitors' => $visitors,
+            'funnel' => self::funnel($pdo, $cutoff, $upper),
+            'micro' => self::microConversions($pdo, $cutoff, $upper),
             'gifts' => self::topGifts($pdo, $cutoff, $upper),
             'pages' => self::topPages($pdo, $cutoff, $upper),
             'sources' => self::sources($pdo, $cutoff, $upper),
             'utm_sources' => self::utmSources($pdo, $cutoff, $upper),
         ]]);
+    }
+
+    /* ================== ВОРОНКА И МИКРО-КОНВЕРСИИ =================== */
+
+    /**
+     * Task 163 (п.16): воронка конверсии за период — визиты (люди) →
+     * смотрели подарок → «в корзину» → оформили заказ. Все ступени
+     * считаются по УНИКАЛЬНЫМ сессиям людей (боты воронку не надувают);
+     * заказы — все за период, из них с известным vid (связка с куки).
+     */
+    private static function funnel(PDO $pdo, string $cutoff, string $upper): array
+    {
+        $st = $pdo->prepare(
+            "SELECT COUNT(*) FROM visit_sessions
+             WHERE first_seen >= ? AND first_seen <= ? AND is_bot = 0"
+        );
+        $st->execute([$cutoff, $upper]);
+        $sessions = (int)$st->fetchColumn();
+
+        $steps = [
+            'gift_view' => "SELECT COUNT(DISTINCT session_id) FROM visit_events
+                            WHERE type = 'gift_view' AND created_at >= ? AND created_at <= ?
+                              AND session_id IN (SELECT id FROM visit_sessions WHERE is_bot = 0)",
+            'cart_add'  => "SELECT COUNT(DISTINCT session_id) FROM visit_events
+                            WHERE type = 'cart_add' AND created_at >= ? AND created_at <= ?
+                              AND session_id IN (SELECT id FROM visit_sessions WHERE is_bot = 0)",
+        ];
+
+        $giftViews = 0;
+        $cartAdds = 0;
+        foreach ($steps as $key => $sql) {
+            $st = $pdo->prepare($sql);
+            $st->execute([$cutoff, $upper]);
+            if ($key === 'gift_view') $giftViews = (int)$st->fetchColumn();
+            else $cartAdds = (int)$st->fetchColumn();
+        }
+
+        $orders = 0;
+        $ordersWithVid = 0;
+        try {
+            $st = $pdo->prepare(
+                "SELECT COUNT(*), SUM(CASE WHEN visitor_vid IS NOT NULL AND visitor_vid != '' THEN 1 ELSE 0 END)
+                 FROM orders WHERE created_at >= ? AND created_at <= ?"
+            );
+            $st->execute([$cutoff, $upper]);
+            $row = $st->fetch() ?: [];
+            $orders = (int)($row[0] ?? 0);
+            $ordersWithVid = (int)($row[1] ?? 0);
+        } catch (Throwable $e) {
+            /* колонки ещё нет (миграция не применилась) — честный ноль */
+        }
+
+        $pct = static function (int $part, int $base): ?int {
+            return $base > 0 ? (int)round($part * 100 / $base) : null;
+        };
+
+        return [
+            'sessions' => $sessions,
+            'gift_views' => $giftViews,
+            'cart_adds' => $cartAdds,
+            'orders' => $orders,
+            'orders_with_vid' => $ordersWithVid,
+            'conv_view' => $pct($giftViews, $sessions),
+            'conv_cart' => $pct($cartAdds, $sessions),
+            'conv_order' => $pct($orders, $sessions),
+        ];
+    }
+
+    /**
+     * Task 163 (п.18): микро-конверсии — клики по контактам и открытие
+     * PDF-каталогов. Группировка по meta.kind (phone/whatsapp/email/max)
+     * и по алиасу документа.
+     */
+    private static function microConversions(PDO $pdo, string $cutoff, string $upper): array
+    {
+        $contacts = [];
+        $pdfs = [];
+        try {
+            $st = $pdo->prepare(
+                "SELECT COALESCE(json_extract(meta, '$.kind'), 'другое') kind, COUNT(*) c,
+                        COUNT(DISTINCT session_id) sessions
+                 FROM visit_events
+                 WHERE type = 'contact_click' AND created_at >= ? AND created_at <= ?
+                 GROUP BY kind ORDER BY c DESC LIMIT 10"
+            );
+            $st->execute([$cutoff, $upper]);
+            foreach ($st->fetchAll() ?: [] as $r) {
+                $contacts[] = ['kind' => (string)$r['kind'], 'count' => (int)$r['c'], 'sessions' => (int)$r['sessions']];
+            }
+
+            $st = $pdo->prepare(
+                "SELECT COALESCE(json_extract(meta, '$.alias'), '') alias,
+                        COALESCE(MAX(json_extract(meta, '$.title')), '') title, COUNT(*) c,
+                        COUNT(DISTINCT session_id) sessions
+                 FROM visit_events
+                 WHERE type = 'pdf_open' AND created_at >= ? AND created_at <= ?
+                 GROUP BY alias ORDER BY c DESC LIMIT 10"
+            );
+            $st->execute([$cutoff, $upper]);
+            foreach ($st->fetchAll() ?: [] as $r) {
+                $pdfs[] = ['alias' => (string)$r['alias'], 'title' => (string)$r['title'], 'count' => (int)$r['c'], 'sessions' => (int)$r['sessions']];
+            }
+        } catch (Throwable $e) {
+            /* SQLite без JSON1 — блок пустой, сводка жива */
+        }
+
+        return ['contacts' => $contacts, 'pdfs' => $pdfs];
     }
 
     /* ========================== ПОДАРКИ ============================= */
@@ -489,12 +602,28 @@ class AdminAnalyticsController
         usort($pageList, static fn ($a, $b) => $b['views'] <=> $a['views']);
         $pageList = array_slice($pageList, 0, 20);
 
+        /* Task 163: входы в админку с этой куки lk_vid — бейдж в «досье».
+           login_attempts чистится за сутки, поэтому показываем свежие. */
+        $adminLogins = [];
+        try {
+            $st = $pdo->prepare(
+                "SELECT ip, email, browser, os, device, country, created_at
+                 FROM login_attempts WHERE vid = ? AND success = 1
+                 ORDER BY id DESC LIMIT 5"
+            );
+            $st->execute([$vid]);
+            $adminLogins = $st->fetchAll() ?: [];
+        } catch (Throwable $e) {
+            $adminLogins = [];
+        }
+
         jsonResponse(['data' => [
             'visitor' => $visitor,
             'sessions' => $sessions,
             'timeline' => $timeline,
             'pages' => $pageList,
             'event_types' => $types,
+            'admin_logins' => $adminLogins,
             'totals' => ['sessions' => count($sessions), 'events' => count($timeline)],
         ]]);
     }

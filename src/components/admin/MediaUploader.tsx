@@ -46,6 +46,9 @@ export function MediaUploader({ productId, initial }: Props) {
   const [attaching, setAttaching] = useState(false);
   /* Сжатие видео (кнопка «Сжать»): id элемента, который сейчас сжимается */
   const [compressingId, setCompressingId] = useState<number | null>(null);
+  /* Task 163 (п.14): правка alt картинки (модальное поле) */
+  const [altModal, setAltModal] = useState<{ id: number; value: string } | null>(null);
+  const [savingAlt, setSavingAlt] = useState(false);
 
   const imgInputRef = useRef<HTMLInputElement>(null);
   const vidInputRef = useRef<HTMLInputElement>(null);
@@ -212,6 +215,39 @@ export function MediaUploader({ productId, initial }: Props) {
     });
     if (res.ok) {
       setItems((list) => reindex(list.filter((i) => i.id !== id)));
+    }
+  }
+
+  /* ============ ALT (Task 163 п.14) ============
+     alt нужен поисковикам и доступности; при загрузке сервер заполняет
+     его автоматически («{Товар} — фото N»), тут его можно уточнить. */
+  async function saveAlt() {
+    if (!altModal) return;
+    setSavingAlt(true);
+    setError(null);
+    try {
+      const res = await fetch(`${apiUrl}/admin/products/${productId}/media/${altModal.id}/alt`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ alt: altModal.value }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setError(json.error ?? "Не удалось сохранить alt");
+        return;
+      }
+      setItems((list) =>
+        list.map((it) =>
+          it.id === altModal.id ? { ...it, alt: (json.data?.alt ?? null) as string | null } : it,
+        ),
+      );
+      setAltModal(null);
+      flashSaved();
+    } catch {
+      setError("Ошибка сети");
+    } finally {
+      setSavingAlt(false);
     }
   }
 
@@ -469,6 +505,20 @@ export function MediaUploader({ productId, initial }: Props) {
                       {compressingId === item.id ? "…" : "Сжать"}
                     </button>
                   )}
+                  {item.type === "image" && (
+                    <button
+                      type="button"
+                      onClick={() => setAltModal({ id: item.id, value: item.alt ?? "" })}
+                      disabled={compressingId === item.id}
+                      title={item.alt ? `alt: ${item.alt}` : "alt пуст — заполнить (SEO и доступность)"}
+                      data-testid={`alt-btn-${item.id}`}
+                      className={`rounded px-1.5 py-0.5 text-xs text-white disabled:opacity-40 ${
+                        item.alt ? "bg-white/20 hover:bg-white/35" : "bg-amber-500/90 hover:bg-amber-500"
+                      }`}
+                    >
+                      alt
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => removeItem(item.id)}
@@ -506,6 +556,48 @@ export function MediaUploader({ productId, initial }: Props) {
         accept="all"
         apiUrl={apiUrl}
       />
+
+      {/* Модалка правки alt (Task 163 п.14) */}
+      {altModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div className="absolute inset-0 bg-black/50" onClick={() => setAltModal(null)} />
+          <div className="relative w-full max-w-md rounded-2xl bg-[var(--color-card)] p-6 shadow-xl">
+            <h3 className="mb-1 text-lg font-semibold text-[var(--color-heading)]">
+              alt-текст картинки
+            </h3>
+            <p className="mb-3 text-xs text-[var(--color-muted)]">
+              Виден поисковикам и экранным дикторам. Пустое поле — сервер
+              вернёт автоматический текст вида «Товар — фото N».
+            </p>
+            <textarea
+              autoFocus
+              rows={3}
+              value={altModal.value}
+              onChange={(e) => setAltModal({ ...altModal, value: e.target.value })}
+              placeholder="Опишите, что на картинке"
+              className="mb-3 w-full rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm focus:border-[var(--color-primary)] focus:outline-none"
+            />
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setAltModal(null)}
+                className="rounded-[var(--radius-btn)] border border-[var(--color-border)] px-4 py-2 text-sm"
+              >
+                Отмена
+              </button>
+              <button
+                type="button"
+                disabled={savingAlt}
+                onClick={saveAlt}
+                data-testid="alt-save"
+                className="rounded-[var(--radius-btn)] bg-[var(--color-primary)] px-4 py-2 text-sm text-white disabled:opacity-50"
+              >
+                {savingAlt ? "…" : "Сохранить"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Модалка URL видео */}
       {urlModalOpen && (

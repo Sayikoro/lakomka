@@ -37,8 +37,11 @@ class VisitGuard
 {
     /** Типы событий, принимаемые от витрины (белый список).
      *  Task 141: gift_share — нажатие «Поделиться» в карточке товара
-     *  (meta.channel = native | telegram | whatsapp | vk | copy). */
-    private const EVENT_TYPES = ['pageview', 'click', 'scroll', 'gift_view', 'cart_add', 'leave', 'gift_share'];
+     *  (meta.channel = native | telegram | whatsapp | vk | copy).
+     *  Task 163 (п.18): микро-конверсии — contact_click (клик по
+     *  контакту: phone/whatsapp/email/max, meta.kind) и pdf_open
+     *  (открытие PDF-каталога, meta.alias/meta.title). */
+    private const EVENT_TYPES = ['pageview', 'click', 'scroll', 'gift_view', 'cart_add', 'leave', 'gift_share', 'contact_click', 'pdf_open'];
 
     /** Классические сигнатуры ботов в User-Agent. */
     private const BOT_UA_RE =

@@ -17,6 +17,7 @@ import Link from "next/link";
 import { formatPrice } from "@/lib/utils";
 import type { ComponentType, SVGProps } from "react";
 import { DailyChart, type DayRow } from "@/components/admin/DailyChart";
+import { AccountSecurity } from "@/components/admin/AccountSecurity";
 import {
   IconAnalytics,
   IconBox,
@@ -43,7 +44,8 @@ interface SummaryData {
   blocked_ips: number;
 }
 
-/* Task 152: плитки-тревоги и график по дням */
+/* Task 152: плитки-тревоги и график по дням. Task 163 (п.20):
+   добавились аномалии трафика (всплеск визитов, доля ботов, rate-limit). */
 interface AlertsData {
   emails_failed: {
     count: number;
@@ -54,6 +56,27 @@ interface AlertsData {
     threshold: number;
     items: { id: number; name: string; type: string; stock_qty: number }[];
   };
+  traffic: {
+    sessions_today: number;
+    humans_today: number;
+    bots_today: number;
+    week_avg_sessions: number;
+    spike: boolean;
+    bot_share: number;
+    bot_share_high: boolean;
+    rate_limit_hits: number;
+    rate_limit_pressure: boolean;
+    logins_failed_24h: number;
+  };
+}
+
+/* Task 163 (п.46): чек-лист здоровья магазина */
+interface ChecklistItem {
+  key: string;
+  count: number;
+  label: string;
+  href: string;
+  severity: string;
 }
 
 /* Поверхность плитки: карточка + появление; ховер-тень только у кликабельных */
@@ -82,6 +105,7 @@ export default function AdminDashboardPage() {
   const [summary, setSummary] = useState<SummaryData | null>(null);
   const [totalProducts, setTotalProducts] = useState<number | null>(null);
   const [alerts, setAlerts] = useState<AlertsData | null>(null);
+  const [checklist, setChecklist] = useState<ChecklistItem[] | null>(null);
   const [days, setDays] = useState<DayRow[] | null>(null);
 
   useEffect(() => {
@@ -127,7 +151,7 @@ export default function AdminDashboardPage() {
         /* fail-soft */
       }
 
-      /* Task 152: плитки-тревоги */
+      /* Task 152: плитки-тревоги (Task 163: + трафик) */
       try {
         const res = await fetch(`${apiUrl}/admin/dashboard/alerts`, {
           credentials: "include",
@@ -135,6 +159,18 @@ export default function AdminDashboardPage() {
         });
         const json = await res.json().catch(() => ({}));
         if (alive && res.ok) setAlerts(json.data ?? null);
+      } catch {
+        /* fail-soft */
+      }
+
+      /* Task 163 (п.46): чек-лист здоровья */
+      try {
+        const res = await fetch(`${apiUrl}/admin/dashboard/checklist`, {
+          credentials: "include",
+          cache: "no-store",
+        });
+        const json = await res.json().catch(() => ({}));
+        if (alive && res.ok) setChecklist((json.data?.items as ChecklistItem[]) ?? []);
       } catch {
         /* fail-soft */
       }
@@ -233,8 +269,13 @@ export default function AdminDashboardPage() {
         </Link>
       </div>
 
-      {/* ── Требует внимания (Task 152: плитки-тревоги) ── */}
-      {(alerts?.emails_failed.count ?? 0) > 0 || (alerts?.low_stock.count ?? 0) > 0 ? (
+      {/* ── Требует внимания (Task 152 + Task 163 п.20 аномалии) ── */}
+      {(alerts?.emails_failed.count ?? 0) > 0
+        || (alerts?.low_stock.count ?? 0) > 0
+        || alerts?.traffic.spike
+        || alerts?.traffic.bot_share_high
+        || alerts?.traffic.rate_limit_pressure
+        || (alerts?.traffic.logins_failed_24h ?? 0) >= 10 ? (
         <>
           <h2 className="mb-3 mt-8 text-sm font-semibold uppercase tracking-wide text-[var(--color-muted)]">
             Требует внимания
@@ -287,9 +328,73 @@ export default function AdminDashboardPage() {
                   : `Остаток всех товаров выше ${alerts?.low_stock.threshold ?? 5} шт.`}
               </span>
             </Link>
+
+            {/* Task 163 (п.20): аномалии трафика — показываем только когда
+                есть что показать (всплеск, боты, rate-limit, входы) */}
+            {(alerts?.traffic.spike
+              || alerts?.traffic.bot_share_high
+              || alerts?.traffic.rate_limit_pressure
+              || (alerts?.traffic.logins_failed_24h ?? 0) >= 10) ? (
+              <Link
+                href="/admin/analytics"
+                data-testid="alert-traffic"
+                className="admin-card adm-rise flex flex-col gap-1 border-rose-200 bg-rose-50 p-4 transition-shadow hover:shadow-md sm:p-5 dark:border-rose-900/40 dark:bg-rose-950/30"
+              >
+                <span className="inline-flex items-center gap-2 text-[13px] font-medium text-rose-700 dark:text-rose-400">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                    <path d="M3 3v18h18" />
+                    <path d="m19 9-5 5-4-4-3 3" />
+                  </svg>
+                  Аномалия трафика
+                </span>
+                <span className="text-[28px] font-semibold leading-tight text-rose-700 dark:text-rose-400">
+                  {alerts?.traffic.spike ? "Всплеск визитов" : alerts?.traffic.bot_share_high ? "Много ботов" : alerts?.traffic.rate_limit_pressure ? "Rate-limit" : "Чужие входы"}
+                </span>
+                <span className="truncate text-xs text-rose-600/80 dark:text-rose-400/70">
+                  {alerts && (
+                    alerts.traffic.spike
+                      ? `Сегодня ${alerts.traffic.sessions_today} визитов (в среднем ${alerts.traffic.week_avg_sessions}/день за неделю)`
+                      : alerts.traffic.bot_share_high
+                      ? `Ботов сегодня: ${alerts.traffic.bot_share}% (${alerts.traffic.bots_today} из ${alerts.traffic.sessions_today})`
+                      : alerts.traffic.rate_limit_pressure
+                      ? `Rate-limit срабатывал ${alerts.traffic.rate_limit_hits} раз за час`
+                      : `Неудачных входов за сутки: ${alerts.traffic.logins_failed_24h}`
+                  )}
+                </span>
+              </Link>
+            ) : null}
           </div>
         </>
       ) : null}
+
+      {/* ── Чек-лист здоровья магазина (Task 163 п.46) ── */}
+      {checklist !== null && checklist.length > 0 && (
+        <>
+          <h2 className="mb-3 mt-8 text-sm font-semibold uppercase tracking-wide text-[var(--color-muted)]">
+            Чек-лист магазина
+          </h2>
+          <div className="admin-card adm-rise divide-y divide-[var(--color-border)] px-4 py-1 text-sm sm:px-5" data-testid="checklist">
+            {checklist.map((item) => (
+              <Link
+                key={item.key}
+                href={item.href}
+                className="flex items-center gap-3 py-2.5 transition-colors hover:text-[var(--color-primary)]"
+              >
+                <span
+                  aria-hidden
+                  className={`inline-block h-2 w-2 shrink-0 rounded-full ${
+                    item.severity === "warn" ? "bg-amber-500" : "bg-sky-400"
+                  }`}
+                />
+                <span className="min-w-0 flex-1">
+                  <strong className="font-semibold">{item.count}</strong> {item.label}
+                </span>
+                <span className="text-xs text-[var(--color-muted)]">исправить →</span>
+              </Link>
+            ))}
+          </div>
+        </>
+      )}
 
       {/* ── Динамика за 14 дней (Task 152) ── */}
       <h2 className="mb-3 mt-8 text-sm font-semibold uppercase tracking-wide text-[var(--color-muted)]">
@@ -389,6 +494,11 @@ export default function AdminDashboardPage() {
         <Link href="/admin/orders" className={ACTION_TILE}>
           <ActionTileContent icon={IconOrders} label="Все заказы" />
         </Link>
+      </div>
+
+      {/* Аккаунт и безопасность (Task 163 п.26): 2FA для любого вошедшего */}
+      <div className="mt-8 grid gap-4 lg:grid-cols-2">
+        <AccountSecurity />
       </div>
     </div>
   );

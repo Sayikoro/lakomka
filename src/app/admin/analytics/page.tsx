@@ -155,6 +155,8 @@ interface VisitorDetail {
   timeline: VisitorTimelineEvent[];
   pages: { path: string; views: number; visits: number }[];
   event_types: Record<string, number>;
+  /* Task 163: входы в админку с этой куки lk_vid (кука входившего) */
+  admin_logins: { ip: string; email: string; browser: string; os: string; device: string; country: string; created_at: string }[];
   totals: { sessions: number; events: number };
 }
 
@@ -164,10 +166,30 @@ interface Summary {
   today: Today;
   blocked_ips: number;
   visitors: VisitorsSummary | null;
+  funnel: Funnel;
+  micro: Micro;
   gifts: GiftRow[];
   pages: PageRow[];
   sources: SourceRow[];
   utm_sources: UtmSourceRow[];
+}
+
+/* Task 163 (п.16): воронка конверсии за период */
+interface Funnel {
+  sessions: number;
+  gift_views: number;
+  cart_adds: number;
+  orders: number;
+  orders_with_vid: number;
+  conv_view: number | null;
+  conv_cart: number | null;
+  conv_order: number | null;
+}
+
+/* Task 163 (п.18): микро-конверсии — контакты и PDF */
+interface Micro {
+  contacts: { kind: string; count: number; sessions: number }[];
+  pdfs: { alias: string; title: string; count: number; sessions: number }[];
 }
 
 const EVENT_LABELS: Record<string, string> = {
@@ -177,6 +199,16 @@ const EVENT_LABELS: Record<string, string> = {
   gift_view: "Открыл подарок",
   cart_add: "В корзину",
   leave: "Ушёл со страницы",
+  gift_share: "Поделился",
+  contact_click: "Клик по контакту",
+  pdf_open: "Открыл PDF",
+};
+
+const CONTACT_LABELS: Record<string, string> = {
+  phone: "Телефон",
+  whatsapp: "WhatsApp",
+  email: "Почта",
+  max: "МАКС",
 };
 
 function fmtTime(iso: string): string {
@@ -266,6 +298,8 @@ const TYPE_BADGE: Record<string, string> = {
   cart_add: "bg-green-100 text-green-800",
   leave: "bg-gray-100 text-gray-700",
   gift_share: "bg-sky-100 text-sky-800",
+  contact_click: "bg-indigo-100 text-indigo-800",
+  pdf_open: "bg-orange-100 text-orange-800",
 };
 
 /** Строка события таймлайна (общая для «Визита» и «Карточки посетителя»). */
@@ -338,6 +372,9 @@ export default function AdminAnalyticsPage() {
   const [visitorCard, setVisitorCard] = useState<VisitorRow | null>(null);
   const [visitorDetail, setVisitorDetail] = useState<VisitorDetail | null>(null);
   const [visitorDetailLoading, setVisitorDetailLoading] = useState(false);
+
+  /* Task 163 (п.39): виджет Яндекс.Метрики (ссылка «встроить виджет») */
+  const [metricaUrl, setMetricaUrl] = useState("");
 
   /* Task 152/162: строка периода для всех запросов аналитики */
   const periodQuery = useCallback(
@@ -444,6 +481,21 @@ export default function AdminAnalyticsPage() {
         setIsSuper(false);
       }
     })();
+  }, [apiUrl]);
+
+  /* Task 163 (п.39): ссылка «встроить виджет» Метрики — публичная настройка */
+  useEffect(() => {
+    void Promise.resolve().then(async () => {
+      try {
+        const res = await fetch(`${apiUrl}/settings/public`, { cache: "no-store" });
+        if (!res.ok) return;
+        const json = await res.json();
+        const url = String(json.data?.metrica_embed_url ?? "");
+        if (url.startsWith("https://metrica.yandex.ru")) setMetricaUrl(url);
+      } catch {
+        /* виджет не критичен */
+      }
+    });
   }, [apiUrl]);
 
   async function openTimeline(s: SessionRow) {
@@ -739,6 +791,102 @@ export default function AdminAnalyticsPage() {
             </div>
           </section>
 
+          {/* Task 163 (п.16): воронка конверсии — где теряем людей */}
+          {summary.funnel && summary.funnel.sessions > 0 && (
+            <section
+              className="rounded-[14px] border border-[var(--color-border)] bg-[var(--color-card)]"
+              data-testid="analytics-funnel"
+            >
+              <header className="border-b border-[var(--color-border)] px-4 py-3">
+                <h2 className="text-[15px] font-semibold text-[var(--color-heading)]">
+                  Воронка конверсии
+                </h2>
+                <p className="text-xs text-[var(--color-muted)]">
+                  Только люди (боты воронку не надувают): визит → подарок → корзина → заказ
+                </p>
+              </header>
+              <div className="grid grid-cols-2 gap-3 px-4 py-4 sm:grid-cols-4">
+                {[
+                  { label: "Визиты", value: summary.funnel.sessions, conv: null, test: "funnel-sessions" },
+                  { label: "Смотрели подарок", value: summary.funnel.gift_views, conv: summary.funnel.conv_view, test: "funnel-views" },
+                  { label: "В корзину", value: summary.funnel.cart_adds, conv: summary.funnel.conv_cart, test: "funnel-carts" },
+                  { label: "Заказы", value: summary.funnel.orders, conv: summary.funnel.conv_order, test: "funnel-orders" },
+                ].map((step, i) => (
+                  <div
+                    key={step.label}
+                    className={`rounded-xl border p-3 ${
+                      i > 0 ? "border-[var(--color-border)] bg-[var(--color-bg-soft)]" : "border-[var(--color-primary)]/40 bg-[var(--color-primary)]/5"
+                    }`}
+                    data-testid={step.test}
+                  >
+                    <p className="text-xs text-[var(--color-muted)]">{step.label}</p>
+                    <p className="mt-0.5 text-xl font-semibold text-[var(--color-heading)]">{fmtNum(step.value)}</p>
+                    <p className="text-[11px] text-[var(--color-muted)]">
+                      {step.conv != null ? `${step.conv}% от визитов` : "100%"}
+                    </p>
+                  </div>
+                ))}
+              </div>
+              {summary.funnel.orders > 0 && summary.funnel.orders_with_vid < summary.funnel.orders && (
+                <p className="px-4 pb-4 text-xs text-[var(--color-muted)]">
+                  {summary.funnel.orders - summary.funnel.orders_with_vid} заказ(ов) без куки lk_vid — оформлены
+                  до внедрения воронки или в браузере с отключёнными куками.
+                </p>
+              )}
+            </section>
+          )}
+
+          {/* Task 163 (п.18): микро-конверсии — контакты и PDF */}
+          {summary.micro && (summary.micro.contacts.length > 0 || summary.micro.pdfs.length > 0) && (
+            <section
+              className="rounded-[14px] border border-[var(--color-border)] bg-[var(--color-card)]"
+              data-testid="analytics-micro"
+            >
+              <header className="border-b border-[var(--color-border)] px-4 py-3">
+                <h2 className="text-[15px] font-semibold text-[var(--color-heading)]">
+                  Микро-конверсии
+                </h2>
+                <p className="text-xs text-[var(--color-muted)]">
+                  Клики по контактам и открытия PDF-каталогов — целевые действия до заказа
+                </p>
+              </header>
+              <div className="grid gap-4 px-4 py-4 sm:grid-cols-2">
+                {summary.micro.contacts.length > 0 && (
+                  <div>
+                    <p className="mb-2 text-xs font-semibold uppercase text-[var(--color-muted)]">Контакты</p>
+                    <ul className="space-y-1.5" data-testid="micro-contacts">
+                      {summary.micro.contacts.map((c) => (
+                        <li key={c.kind} className="flex items-center justify-between rounded-lg bg-[var(--color-bg-soft)] px-3 py-2 text-sm">
+                          <span>{CONTACT_LABELS[c.kind] ?? c.kind}</span>
+                          <span className="tabular-nums">
+                            <strong>{fmtNum(c.count)}</strong>
+                            <span className="ml-1 text-xs text-[var(--color-muted)]">· {fmtNum(c.sessions)} чел.</span>
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                {summary.micro.pdfs.length > 0 && (
+                  <div>
+                    <p className="mb-2 text-xs font-semibold uppercase text-[var(--color-muted)]">PDF-каталоги</p>
+                    <ul className="space-y-1.5" data-testid="micro-pdfs">
+                      {summary.micro.pdfs.map((p) => (
+                        <li key={p.alias} className="flex items-center justify-between rounded-lg bg-[var(--color-bg-soft)] px-3 py-2 text-sm">
+                          <span className="min-w-0 truncate">{p.title || p.alias}</span>
+                          <span className="tabular-nums">
+                            <strong>{fmtNum(p.count)}</strong>
+                            <span className="ml-1 text-xs text-[var(--color-muted)]">· {fmtNum(p.sessions)} чел.</span>
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </div>
+            </section>
+          )}
+
           {/* Популярные подарки */}
           <section className="rounded-[14px] border border-[var(--color-border)] bg-[var(--color-card)]">
             <header className="border-b border-[var(--color-border)] px-4 py-3">
@@ -926,6 +1074,40 @@ export default function AdminAnalyticsPage() {
             </section>
           </div>
         </>
+      )}
+
+      {/* Task 163 (п.39): виджет Яндекс.Метрики для сверки */}
+      {metricaUrl !== "" && (
+        <section
+          className="rounded-[14px] border border-[var(--color-border)] bg-[var(--color-card)]"
+          data-testid="analytics-metrica"
+        >
+          <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--color-border)] px-4 py-3">
+            <div>
+              <h2 className="text-[15px] font-semibold text-[var(--color-heading)]">
+                Яндекс.Метрика
+              </h2>
+              <p className="text-xs text-[var(--color-muted)]">
+                Внешний счётчик для сверки с собственной аналитикой выше — разошлись вдвое, ищи баг трекинга
+              </p>
+            </div>
+            <a
+              href="https://metrica.yandex.ru"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-xs text-[var(--color-primary)] hover:underline"
+            >
+              Открыть Метрику →
+            </a>
+          </header>
+          <div className="px-4 py-4">
+            <iframe
+              src={metricaUrl}
+              title="Яндекс.Метрика"
+              className="h-[520px] w-full rounded-lg border border-[var(--color-border)]"
+            />
+          </div>
+        </section>
       )}
 
       {/* Посетители */}
@@ -1441,6 +1623,18 @@ export default function AdminAnalyticsPage() {
 
             {visitorDetail && (
               <div className="space-y-4">
+                {/* Task 163: бейдж «заходил в админку» — кука lk_vid совпала
+                    с журналом входов (связка владельца с витринным браузером) */}
+                {(visitorDetail.admin_logins?.length ?? 0) > 0 && (
+                  <div
+                    className="rounded-[10px] border border-amber-300 bg-amber-50 p-3 text-[13px] text-amber-800 dark:border-amber-900/40 dark:bg-amber-950/30 dark:text-amber-400"
+                    data-testid="visitor-admin-logins"
+                  >
+                    <strong>Входил в админку:</strong> с этого браузера (кука lk_vid) были успешные
+                    входы — последние {visitorDetail.admin_logins.length}. Это ваш аккаунт или взлом?
+                    Проверьте журнал входов на странице «Пользователи».
+                  </div>
+                )}
                 {/* Откуда приходил */}
                 <section className="rounded-[10px] border border-[var(--color-border)] p-3">
                   <h4 className="text-[13px] font-semibold text-[var(--color-heading)]">

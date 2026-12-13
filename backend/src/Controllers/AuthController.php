@@ -7,6 +7,10 @@ class AuthController
     private const MAX_ATTEMPTS = 5;
     private const WINDOW_MINUTES = 15;
 
+    /* Task 163: авто-блок IP в блок-лист после N неудачных попыток за окно.
+     * По умолчанию выключена (настройка auto_block_logins = '1'). */
+    private const AUTO_BLOCK_THRESHOLD = 10;
+
     public static function login(PDO $pdo): void
     {
         $raw = file_get_contents('php://input');
@@ -21,6 +25,27 @@ class AuthController
 
         $ip = self::clientIp();
 
+        /* Task 163 (п.27): IP из блок-листа не допускается к входу вообще.
+           Тот же список, что блокирует витрину (VisitGuard::guard) —
+           владелец блокирует хеш IP из аналитики или журнала входов. */
+        try {
+            require_once __DIR__ . '/../VisitGuard.php';
+            if (VisitGuard::isBlocked($pdo, VisitGuard::ipHash($ip))) {
+                try {
+                    $pdo->prepare(
+                        'INSERT INTO login_attempts (ip, email, success, ua, browser, os, device, country, vid)
+                         VALUES (?, ?, 0, ?, ?, ?, ?, ?, ?)'
+                    )->execute([
+                        $ip, $email, self::ua(), ...(self::uaParts(self::ua())),
+                        self::geo($pdo, $ip), self::vidCookie(),
+                    ]);
+                } catch (Throwable $ignored) { }
+                jsonResponse(['error' => 'Доступ с этого адреса заблокирован'], 403);
+            }
+        } catch (Throwable $ignored) {
+            /* блок-лист не должен мешать входу при сбое БД */
+        }
+
         // Rate limit: по IP и по email
         if (self::isRateLimited($pdo, $ip, $email)) {
             jsonResponse([
@@ -30,21 +55,37 @@ class AuthController
         }
 
         $stmt = $pdo->prepare(
-            'SELECT id, email, password_hash, role, token_version FROM users WHERE email = ?'
+            'SELECT id, email, password_hash, role, token_version, totp_enabled, totp_secret FROM users WHERE email = ?'
         );
         $stmt->execute([$email]);
         $user = $stmt->fetch();
 
         $ok = $user && password_verify($password, $user['password_hash']);
 
-        // Логируем попытку (и успех, и провал)
-        try {
-            $pdo->prepare(
-                'INSERT INTO login_attempts (ip, email, success) VALUES (?, ?, ?)'
-            )->execute([$ip, $email, $ok ? 1 : 0]);
-        } catch (Throwable $e) { }
+        /* Task 163 (п.26): если у пользователя включена двухфакторка,
+           пароль — только первый шаг. Отвечаем 428 с totp_required,
+           фронт показывает поле кода. */
+        $needsTotp = $ok && (int)($user['totp_enabled'] ?? 0) === 1;
+        if ($needsTotp) {
+            $code = trim((string)($data['totp'] ?? ''));
+            if ($code === '') {
+                jsonResponse([
+                    'error' => 'Введите код двухфакторной проверки',
+                    'totp_required' => true,
+                ], 428);
+            }
+            require_once __DIR__ . '/../Totp.php';
+            if (!Totp::verify((string)($user['totp_secret'] ?? ''), $code)) {
+                self::logAttempt($pdo, $ip, $email, false, $user['id'] ?? null);
+                jsonResponse(['error' => 'Неверный код двухфакторной проверки'], 401);
+            }
+        }
+
+        // Логируем попытку (и успех, и провал) — теперь с браузером/страной/кукой
+        self::logAttempt($pdo, $ip, $email, $ok ? 1 : 0, $ok ? (int)$user['id'] : null);
 
         if (!$ok) {
+            self::maybeAutoBlock($pdo, $ip);
             jsonResponse(['error' => 'Неверный email или пароль'], 401);
         }
 
@@ -56,6 +97,24 @@ class AuthController
         try {
             $pdo->prepare("UPDATE users SET last_login_at = datetime('now') WHERE id = ?")
                 ->execute([$user['id']]);
+        } catch (Throwable $e) { }
+
+        /* Task 163: успешный вход — в журнал действий (кто, откуда,
+           какое устройство) и связка с кукой постоянного посетителя
+           lk_vid: по vid владелец видит вход админа в его «досье». */
+        try {
+            require_once __DIR__ . '/../AdminLog.php';
+            $ua = self::ua();
+            $parts = self::uaParts($ua);
+            $vid = self::vidCookie();
+            AdminLog::add(
+                $pdo,
+                $email,
+                'auth.login',
+                'IP ' . $ip . ($parts['browser'] !== '' ? ' · ' . $parts['browser'] : '')
+                . ($parts['os'] !== '' ? ' · ' . $parts['os'] : '')
+                . ($vid !== '' ? ' · посетитель ' . $vid : '')
+            );
         } catch (Throwable $e) { }
 
         // Очищаем старые записи (старше суток) — чтобы таблица не росла
@@ -86,6 +145,112 @@ class AuthController
                 'token' => $token,
             ],
         ]);
+    }
+
+    /* ============================================================
+       Task 163 (п.26): ДВУХФАКТОРКА (TOTP) — самообслуживание
+       любого вошедшего пользователя (не только super_admin).
+       ============================================================ */
+
+    /** GET /api/auth/totp/status — включена ли 2FA у текущего пользователя. */
+    public static function totpStatus(PDO $pdo): void
+    {
+        $payload = Auth::requireAuth();
+        $stmt = $pdo->prepare('SELECT totp_enabled FROM users WHERE id = ?');
+        $stmt->execute([(int)$payload['sub']]);
+        $enabled = (int)$stmt->fetchColumn() === 1;
+        jsonResponse(['data' => ['enabled' => $enabled]]);
+    }
+
+    /** POST /api/auth/totp/setup — сгенерировать секрет (пока не включено). */
+    public static function totpSetup(PDO $pdo): void
+    {
+        $payload = Auth::requireAuth();
+        $id = (int)$payload['sub'];
+
+        $stmt = $pdo->prepare('SELECT email, totp_enabled, totp_secret FROM users WHERE id = ?');
+        $stmt->execute([$id]);
+        $user = $stmt->fetch();
+        if ($user === false) jsonResponse(['error' => 'Пользователь не найден'], 404);
+        if ((int)$user['totp_enabled'] === 1) {
+            jsonResponse(['error' => 'Двухфакторная защита уже включена. Сначала выключите её.'], 422);
+        }
+
+        require_once __DIR__ . '/../Totp.php';
+        $secret = ($user['totp_secret'] ?? '') !== ''
+            ? (string)$user['totp_secret']   // повторный вызов не перетирает начатую настройку
+            : Totp::generateSecret();
+        if ($secret !== $user['totp_secret']) {
+            $pdo->prepare('UPDATE users SET totp_secret = ? WHERE id = ?')->execute([$secret, $id]);
+        }
+
+        jsonResponse(['data' => [
+            'secret' => $secret,
+            'otpauth' => Totp::otpauthUri($secret, (string)$user['email']),
+        ]]);
+    }
+
+    /** POST /api/auth/totp/enable {code} — включить после проверки кода. */
+    public static function totpEnable(PDO $pdo): void
+    {
+        $payload = Auth::requireAuth();
+        $id = (int)$payload['sub'];
+
+        $body = json_decode((string)file_get_contents('php://input'), true) ?? [];
+        $code = trim((string)($body['code'] ?? ''));
+
+        $stmt = $pdo->prepare('SELECT email, totp_secret, totp_enabled FROM users WHERE id = ?');
+        $stmt->execute([$id]);
+        $user = $stmt->fetch();
+        if ($user === false || (string)$user['totp_secret'] === '') {
+            jsonResponse(['error' => 'Сначала сгенерируйте секрет (setup)'], 422);
+        }
+        if ((int)$user['totp_enabled'] === 1) {
+            jsonResponse(['error' => 'Двухфакторная защита уже включена'], 422);
+        }
+
+        require_once __DIR__ . '/../Totp.php';
+        if (!Totp::verify((string)$user['totp_secret'], $code)) {
+            jsonResponse(['error' => 'Код неверный — проверьте время на устройстве'], 422);
+        }
+
+        $pdo->prepare('UPDATE users SET totp_enabled = 1 WHERE id = ?')->execute([$id]);
+
+        require_once __DIR__ . '/../AdminLog.php';
+        AdminLog::add($pdo, AdminLog::actor($payload), 'auth.totp_enable', 'Двухфакторная защита включена');
+        jsonResponse(['data' => ['ok' => true]]);
+    }
+
+    /** POST /api/auth/totp/disable {password, code} — выключить. */
+    public static function totpDisable(PDO $pdo): void
+    {
+        $payload = Auth::requireAuth();
+        $id = (int)$payload['sub'];
+
+        $body = json_decode((string)file_get_contents('php://input'), true) ?? [];
+        $password = (string)($body['password'] ?? '');
+        $code = trim((string)($body['code'] ?? ''));
+
+        $stmt = $pdo->prepare('SELECT password_hash, totp_secret, totp_enabled FROM users WHERE id = ?');
+        $stmt->execute([$id]);
+        $user = $stmt->fetch();
+        if ($user === false || (int)$user['totp_enabled'] !== 1) {
+            jsonResponse(['error' => 'Двухфакторная защита не включена'], 422);
+        }
+        if ($password === '' || !password_verify($password, (string)$user['password_hash'])) {
+            jsonResponse(['error' => 'Пароль неверный'], 401);
+        }
+
+        require_once __DIR__ . '/../Totp.php';
+        if (!Totp::verify((string)$user['totp_secret'], $code)) {
+            jsonResponse(['error' => 'Код неверный'], 422);
+        }
+
+        $pdo->prepare('UPDATE users SET totp_enabled = 0, totp_secret = NULL WHERE id = ?')->execute([$id]);
+
+        require_once __DIR__ . '/../AdminLog.php';
+        AdminLog::add($pdo, AdminLog::actor($payload), 'auth.totp_disable', 'Двухфакторная защита выключена');
+        jsonResponse(['data' => ['ok' => true]]);
     }
 
     public static function me(): void
@@ -186,5 +351,98 @@ class AuthController
         if ((int)$stmt->fetchColumn() >= self::MAX_ATTEMPTS) return true;
 
         return false;
+    }
+
+    /* ---------------- Task 163: обогащение журнала входов ---------------- */
+
+    private static function ua(): string
+    {
+        return mb_substr(trim((string)($_SERVER['HTTP_USER_AGENT'] ?? '')), 0, 300);
+    }
+
+    /** @return array{browser:string, os:string, device:string} */
+    private static function uaParts(string $ua): array
+    {
+        try {
+            require_once __DIR__ . '/../UaParse.php';
+            return UaParse::parse($ua);
+        } catch (Throwable $e) {
+            return ['browser' => '', 'os' => '', 'device' => ''];
+        }
+    }
+
+    private static function geo(PDO $pdo, string $ip): string
+    {
+        try {
+            require_once __DIR__ . '/../GeoIp.php';
+            return GeoIp::country($pdo, $ip);
+        } catch (Throwable $e) {
+            return '';
+        }
+    }
+
+    /** Кука постоянного посетителя витрины (lk_vid) — связка входа с «досье» */
+    private static function vidCookie(): string
+    {
+        $vid = trim((string)($_COOKIE['lk_vid'] ?? ''));
+        return preg_match('/^[A-Za-z0-9_-]{8,64}$/', $vid) === 1 ? $vid : '';
+    }
+
+    /** Запись попытки входа со всем обогащением; сбой БД вход не ломает */
+    private static function logAttempt(PDO $pdo, string $ip, string $email, int $ok, ?int $userId): void
+    {
+        try {
+            $ua = self::ua();
+            $parts = self::uaParts($ua);
+            $pdo->prepare(
+                'INSERT INTO login_attempts (ip, email, success, ua, browser, os, device, country, vid)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
+            )->execute([
+                $ip, $email, $ok, $ua,
+                $parts['browser'], $parts['os'], $parts['device'],
+                self::geo($pdo, $ip), self::vidCookie(),
+            ]);
+            // user_id здесь не нужен: email уже идентифицирует попытку
+            unset($userId);
+        } catch (Throwable $e) { }
+    }
+
+    /**
+     * Task 163 (п.27): авто-блок IP после 10 неудачных входов за 15 минут —
+     * только если владелец включил настройку auto_block_logins = '1'
+     * (по умолчанию выключена: блок-лист режет и витрину, авто-режим
+     * нужен осознанно).
+     */
+    private static function maybeAutoBlock(PDO $pdo, string $ip): void
+    {
+        try {
+            $st = $pdo->prepare("SELECT value FROM settings WHERE key = 'auto_block_logins'");
+            $st->execute();
+            if ((string)$st->fetchColumn() !== '1') {
+                return;
+            }
+            $stmt = $pdo->prepare(
+                "SELECT COUNT(*) FROM login_attempts
+                 WHERE ip = ? AND success = 0 AND created_at > datetime('now', '-15 minutes')"
+            );
+            $stmt->execute([$ip]);
+            if ((int)$stmt->fetchColumn() < self::AUTO_BLOCK_THRESHOLD) {
+                return;
+            }
+            $ipHash = VisitGuard::ipHash($ip);
+            $exists = $pdo->prepare('SELECT 1 FROM ip_blocks WHERE ip_hash = ?');
+            $exists->execute([$ipHash]);
+            if ($exists->fetchColumn()) {
+                return;
+            }
+            $pdo->prepare(
+                'INSERT INTO ip_blocks (ip_hash, ip_mask, reason, created_at) VALUES (?, ?, ?, ?)'
+            )->execute([
+                $ipHash,
+                mb_substr($ip, 0, 64),
+                'авто-блок: ' . self::AUTO_BLOCK_THRESHOLD . '+ неудачных входов за 15 мин',
+                date('c'),
+            ]);
+        } catch (Throwable $e) { }
     }
 }

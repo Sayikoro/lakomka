@@ -286,6 +286,7 @@ export function SettingsForm({ initial }: Props) {
           snow_flake: form.snow_flake.trim(),
           ym_id: form.ym_id.trim(),
           metrika_code: form.metrika_code,
+          metrica_embed_url: form.metrica_embed_url.trim(),
           tg_bot_token: form.tg_bot_token, // пустая строка = не менять
           tg_chat_id: form.tg_chat_id.trim(),
           notify_admin_email: form.notify_admin_email === "1" ? "1" : "0",
@@ -527,6 +528,24 @@ export function SettingsForm({ initial }: Props) {
           <p className="mt-1 text-xs text-[var(--color-muted)]">
             Вставьте код счётчика ЦЕЛИКОМ, как его даёт Метрика (кнопка «Скопировать код»).
             Если блок задан — он используется вместо номера выше и попадает на витрину без пересборки.
+          </p>
+        </div>
+
+        {/* Task 163 (п.39): виджет Метрики в админ-аналитике */}
+        <div>
+          <label className={label}>Метрика в админке — ссылка «встроить виджет»</label>
+          <input
+            type="text"
+            value={form.metrica_embed_url}
+            onChange={(e) => setField("metrica_embed_url", e.target.value)}
+            className={`${input} font-mono text-xs`}
+            placeholder="https://metrica.yandex.ru/dashboard?id=…&embed=true"
+            data-testid="metrica-embed-input"
+          />
+          <p className="mt-1 text-xs text-[var(--color-muted)]">
+            В Метрике нажмите «Встроить виджет» → скопируйте ссылку iframe сюда.
+            Пусто — виджет в аналитике не показывается. Внешние отчёты не заменяют
+            собственную аналитику — они сверяются с ней (п.39).
           </p>
         </div>
 

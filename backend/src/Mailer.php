@@ -34,12 +34,48 @@ class Mailer
 
     /* ============================================================
        ПИСЬМА О ЗАКАЗЕ (создание)
+       Task 163 (п.36): тексты (тема и абзац-вступление) редактируются
+       в админке (Настройки → «Письма») с подстановками {{order_number}},
+       {{sum}}, {{name}}. Пустая настройка = прежний встроенный текст.
        ============================================================ */
+
+    /** Текст из настроек с подстановками переменных (HTML экранируем) */
+    private function tpl(string $key, array $vars, string $default): string
+    {
+        $text = trim((string)($this->settings[$key] ?? ''));
+        if ($text === '') {
+            $text = $default;
+        }
+        foreach ($vars as $k => $v) {
+            $text = str_replace('{{' . $k . '}}', (string)$v, $text);
+        }
+        return $text;
+    }
+
+    private function tplVars(array $order): array
+    {
+        return [
+            'order_number' => htmlspecialchars($order['order_number'] ?? ''),
+            'sum' => $this->fmtPrice((int)($order['total_kopecks'] ?? 0)),
+            'name' => htmlspecialchars($order['customer_name'] ?? ''),
+            'site_url' => rtrim($this->setting('site_url', 'http://localhost:3000'), '/'),
+        ];
+    }
+
     public function sendOrderToCustomer(array $order, array $items, ?string $email): bool
     {
         if (!$email) return true; // некуда слать — не считаем ошибкой
-        $subject = "Заказ {$order['order_number']} — Лакомка";
-        $html = $this->renderOrderHtml($order, $items, false);
+        $vars = $this->tplVars($order);
+        $subject = $this->tpl(
+            'mail_tpl_order_customer_subject',
+            $vars,
+            "Заказ {{order_number}} — Лакомка"
+        );
+        $html = $this->renderOrderHtml($order, $items, false, $this->tpl(
+            'mail_tpl_order_customer_intro',
+            $vars,
+            'Ваш заказ принят. Менеджер свяжется с вами в рабочее время для подтверждения.'
+        ));
         return $this->send($email, $order['customer_name'], $subject, $html);
     }
 
@@ -50,8 +86,17 @@ class Mailer
         if (($this->settings['notify_admin_email'] ?? '1') === '0') return true;
         $email = $this->setting('admin_email');
         if ($email === '') return true;
-        $subject = "Новый заказ {$order['order_number']} — {$this->fmtPrice($order['total_kopecks'])}";
-        $html = $this->renderOrderHtml($order, $items, true);
+        $vars = $this->tplVars($order);
+        $subject = $this->tpl(
+            'mail_tpl_order_admin_subject',
+            $vars,
+            "Новый заказ {{order_number}} — {{sum}}"
+        );
+        $html = $this->renderOrderHtml($order, $items, true, $this->tpl(
+            'mail_tpl_order_admin_intro',
+            $vars,
+            'Поступил новый заказ с сайта.'
+        ));
         return $this->send($email, 'Администратор', $subject, $html);
     }
 
@@ -59,6 +104,8 @@ class Mailer
        ПИСЬМО О СМЕНЕ СТАТУСА
        Шлём только для confirmed / shipped / cancelled.
        Для new / paid / done — молчим.
+       Task 163: тема и текст статуса редактируются в админке
+       (mail_tpl_status_{confirmed,shipped,cancelled}_subject/_body).
        ============================================================ */
     public function sendOrderStatusChanged(
         array $order,
@@ -73,17 +120,17 @@ class Mailer
 
         $labels = [
             'confirmed' => [
-                'subject' => "Ваш заказ {$order['order_number']} подтверждён",
+                'subject' => "Ваш заказ {{order_number}} подтверждён",
                 'greeting' => 'Заказ подтверждён',
                 'body' => 'Менеджер подтвердил ваш заказ. Мы свяжемся с вами для согласования доставки.',
             ],
             'shipped' => [
-                'subject' => "Заказ {$order['order_number']} отправлен",
+                'subject' => "Заказ {{order_number}} отправлен",
                 'greeting' => 'Заказ в пути',
                 'body' => 'Ваш заказ отправлен. Ожидайте звонка от курьера или уведомления от транспортной компании.',
             ],
             'cancelled' => [
-                'subject' => "Заказ {$order['order_number']} отменён",
+                'subject' => "Заказ {{order_number}} отменён",
                 'greeting' => 'Заказ отменён',
                 'body' => 'К сожалению, ваш заказ был отменён. Если это ошибка — свяжитесь с нами по телефону.',
             ],
@@ -92,8 +139,11 @@ class Mailer
         if (!isset($labels[$newStatus])) return;
 
         $label = $labels[$newStatus];
-        $html = $this->renderStatusHtml($order, $label['greeting'], $label['body']);
-        $this->send($email, $order['customer_name'], $label['subject'], $html);
+        $vars = $this->tplVars($order);
+        $subject = $this->tpl('mail_tpl_status_' . $newStatus . '_subject', $vars, $label['subject']);
+        $body = $this->tpl('mail_tpl_status_' . $newStatus . '_body', $vars, $label['body']);
+        $html = $this->renderStatusHtml($order, $label['greeting'], $body);
+        $this->send($email, $order['customer_name'], $subject, $html);
     }
 
     /* ============================================================
@@ -186,7 +236,7 @@ class Mailer
 HTML;
     }
 
-    private function renderOrderHtml(array $o, array $items, bool $forAdmin): string
+    private function renderOrderHtml(array $o, array $items, bool $forAdmin, ?string $introOverride = null): string
     {
         $siteUrl = rtrim($this->setting('site_url', 'http://localhost:3000'), '/');
 
@@ -209,9 +259,11 @@ HTML;
         }
 
         $greeting = $forAdmin ? 'Новый заказ' : 'Спасибо за заказ, ' . htmlspecialchars($o['customer_name']) . '!';
-        $intro = $forAdmin
-            ? 'Поступил новый заказ с сайта.'
-            : 'Ваш заказ принят. Менеджер свяжется с вами в рабочее время для подтверждения.';
+        $intro = $introOverride !== null
+            ? htmlspecialchars($introOverride)
+            : ($forAdmin
+                ? 'Поступил новый заказ с сайта.'
+                : 'Ваш заказ принят. Менеджер свяжется с вами в рабочее время для подтверждения.');
 
         $addressRow = '';
         if (!empty($o['address'])) {

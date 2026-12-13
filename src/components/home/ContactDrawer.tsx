@@ -3,33 +3,38 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { IconMax, IconMail, IconPhone, IconWhatsapp } from "@/components/layout/contact-icons";
+import { trackContactClick } from "@/lib/visit-tracker";
 
 interface ContactDrawerProps {
   open: boolean;
   onClose: () => void;
 }
 
-const CONTACTS: { label: string; href: string; external?: boolean; icon: React.ReactNode }[] = [
+const CONTACTS: { label: string; href: string; kind: string; external?: boolean; icon: React.ReactNode }[] = [
   {
     label: "МАКС",
     href: "https://max.ru/u/f9LHodD0cOJg4EvnSb7cUdUogKqeA_9T8M_MuCXCPoxDbs7F3d9kBA5Lbuc",
+    kind: "max",
     external: true,
     icon: <IconMax />,
   },
   {
     label: "Электронная почта",
     href: "mailto:Klakomka2016@mail.ru",
+    kind: "email",
     external: true,
     icon: <IconMail />,
   },
   {
     label: "+7 (4212) 78 96 21",
     href: "tel:+74212789621",
+    kind: "phone",
     icon: <IconPhone />,
   },
   {
     label: "WhatsApp",
     href: "https://web.whatsapp.com/send/?phone=79141582464",
+    kind: "whatsapp",
     external: true,
     icon: <IconWhatsapp />,
   },
@@ -102,6 +107,8 @@ export function ContactDrawer({ open, onClose }: ContactDrawerProps) {
                 target={c.external ? "_blank" : undefined}
                 rel={c.external ? "noopener noreferrer" : undefined}
                 aria-label={c.label}
+                data-testid={`contact-${c.kind}`}
+                onClick={() => trackContactClick(c.kind)}
                 className="flex h-16 w-16 items-center justify-center rounded-full bg-[var(--color-primary)] text-white shadow-[0_8px_20px_-8px_rgba(27,126,194,0.7)] transition-transform duration-200 hover:scale-90"
               >
                 {c.icon}

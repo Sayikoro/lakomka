@@ -4,21 +4,26 @@ import Link from "next/link";
 import { IconMax, IconMail, IconWhatsapp } from "./contact-icons";
 import { PdfOpenButton, ViewCatalogsButton } from "@/components/pdf/PdfButtons";
 import { useT } from "@/components/texts/TextsProvider";
+import { trackContactClick } from "@/lib/visit-tracker";
 
-/* Ссылки-каналы — те же, что в попапе «Связаться с нами» (ContactDrawer) */
+/* Ссылки-каналы — те же, что в попапе «Связаться с нами» (ContactDrawer).
+   Task 163 (п.18): клики — микроконверсии contact_click (kind). */
 const CHANNELS = [
   {
     label: "МАКС",
+    kind: "max",
     href: "https://max.ru/u/f9LHodD0cOJg4EvnSb7cUdUogKqeA_9T8M_MuCXCPoxDbs7F3d9kBA5Lbuc",
     icon: <IconMax className="h-5 w-5" />,
   },
   {
     label: "Электронная почта",
+    kind: "email",
     href: "mailto:Klakomka2016@mail.ru",
     icon: <IconMail className="h-[22px] w-[22px]" />,
   },
   {
     label: "WhatsApp",
+    kind: "whatsapp",
     href: "https://web.whatsapp.com/send/?phone=79141582464",
     icon: <IconWhatsapp className="h-[22px] w-[22px]" />,
   },
@@ -61,6 +66,8 @@ export function Footer() {
                 rel="noopener noreferrer"
                 aria-label={c.label}
                 title={c.label}
+                data-testid={`footer-contact-${c.kind}`}
+                onClick={() => trackContactClick(c.kind)}
                 className="flex h-11 w-11 items-center justify-center rounded-full bg-[var(--color-primary)] text-white shadow-[0_8px_20px_-8px_rgba(27,126,194,0.7)] transition-transform duration-200 hover:scale-90"
               >
                 {c.icon}
@@ -70,12 +77,12 @@ export function Footer() {
 
           <div className="space-y-1 font-semibold text-[var(--color-heading)]">
             <p>
-              <a href="tel:+74212789621" className={linkCls}>
+              <a href="tel:+74212789621" onClick={() => trackContactClick("phone")} className={linkCls}>
                 {t("global_footer_phone1")}
               </a>
             </p>
             <p>
-              <a href="tel:+79141582464" className={linkCls}>
+              <a href="tel:+79141582464" onClick={() => trackContactClick("phone")} className={linkCls}>
                 {t("global_footer_phone2")}
               </a>
             </p>

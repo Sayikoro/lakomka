@@ -140,7 +140,7 @@ try {
 
     /* Task 133: щит публичного каталога — блок-лист IP, rate-limit, учёт ботов */
     if (in_array($path, ['/api/products', '/api/categories', '/api/settings/public',
-                         '/api/candy-filters', '/api/pdfs'], true) && $method === 'GET') {
+                         '/api/candy-filters', '/api/pdfs', '/api/banners'], true) && $method === 'GET') {
         require_once __DIR__ . '/../src/VisitGuard.php';
         VisitGuard::guard($pdo, 'public-read', [[60, 120], [3600, 3000]]);
     }
@@ -150,6 +150,30 @@ try {
     if (preg_match('#^/api/galleries/[a-z0-9-]+$#i', $path) && $method === 'GET') {
         require_once __DIR__ . '/../src/VisitGuard.php';
         VisitGuard::guard($pdo, 'public-read', [[60, 120], [3600, 3000]]);
+    }
+
+    /* Task 163 (п.25): публичный список активных баннеров витрине */
+    if ($path === '/api/banners' && $method === 'GET') {
+        require_once __DIR__ . '/../src/Controllers/AdminBannersController.php';
+        AdminBannersController::publicShow($pdo);
+    }
+
+    /* Task 163 (п.26): двухфакторка — настройка любым вошедшим пользователем */
+    if ($path === '/api/auth/totp/status' && $method === 'GET') {
+        require_once __DIR__ . '/../src/Controllers/AuthController.php';
+        AuthController::totpStatus($pdo);
+    }
+    if ($path === '/api/auth/totp/setup' && $method === 'POST') {
+        require_once __DIR__ . '/../src/Controllers/AuthController.php';
+        AuthController::totpSetup($pdo);
+    }
+    if ($path === '/api/auth/totp/enable' && $method === 'POST') {
+        require_once __DIR__ . '/../src/Controllers/AuthController.php';
+        AuthController::totpEnable($pdo);
+    }
+    if ($path === '/api/auth/totp/disable' && $method === 'POST') {
+        require_once __DIR__ . '/../src/Controllers/AuthController.php';
+        AuthController::totpDisable($pdo);
     }
 
         if ($path === '/api/products' && $method === 'GET') {
@@ -563,6 +587,95 @@ $stmt->execute([$m[1]]);
         require_once __DIR__ . '/../src/Controllers/AdminDashboardController.php';
         AdminDashboardController::alerts($pdo);
     }
+    /* Task 163 (п.46): чек-лист здоровья магазина */
+    if ($path === '/api/admin/dashboard/checklist' && $method === 'GET') {
+        require_once __DIR__ . '/../src/Controllers/AdminDashboardController.php';
+        AdminDashboardController::checklist($pdo);
+    }
+
+    /* ========== ADMIN: БАННЕРЫ (Task 163 п.25) ========== */
+    if ($path === '/api/admin/banners' && $method === 'GET') {
+        require_once __DIR__ . '/../src/Controllers/AdminBannersController.php';
+        AdminBannersController::list($pdo);
+    }
+    if ($path === '/api/admin/banners' && $method === 'POST') {
+        require_once __DIR__ . '/../src/Controllers/AdminBannersController.php';
+        AdminBannersController::create($pdo);
+    }
+    if (preg_match('#^/api/admin/banners/(\d+)$#', $path, $m)) {
+        require_once __DIR__ . '/../src/Controllers/AdminBannersController.php';
+        $id = (int)$m[1];
+        if ($method === 'POST')  AdminBannersController::update($pdo, $id);
+        if ($method === 'DELETE') AdminBannersController::destroy($pdo, $id);
+    }
+
+    /* ========== ADMIN: ОБСЛУЖИВАНИЕ (Task 163) ========== */
+    if ($path === '/api/admin/backups' && $method === 'GET') {
+        require_once __DIR__ . '/../src/Controllers/AdminMaintenanceController.php';
+        AdminMaintenanceController::backupsList($pdo);
+    }
+    if (preg_match('#^/api/admin/backups/([A-Za-z0-9._-]+\.sqlite)$#', $path, $m) && $method === 'GET') {
+        require_once __DIR__ . '/../src/Controllers/AdminMaintenanceController.php';
+        AdminMaintenanceController::backupDownload($pdo, $m[1]);
+    }
+    if ($path === '/api/admin/backups/restore' && $method === 'POST') {
+        require_once __DIR__ . '/../src/Controllers/AdminMaintenanceController.php';
+        AdminMaintenanceController::backupRestore($pdo);
+    }
+    if ($path === '/api/admin/db/stats' && $method === 'GET') {
+        require_once __DIR__ . '/../src/Controllers/AdminMaintenanceController.php';
+        AdminMaintenanceController::dbStats($pdo);
+    }
+    if ($path === '/api/admin/db/vacuum' && $method === 'POST') {
+        require_once __DIR__ . '/../src/Controllers/AdminMaintenanceController.php';
+        AdminMaintenanceController::dbVacuum($pdo);
+    }
+    if ($path === '/api/admin/db/integrity' && $method === 'POST') {
+        require_once __DIR__ . '/../src/Controllers/AdminMaintenanceController.php';
+        AdminMaintenanceController::dbIntegrity($pdo);
+    }
+    if ($path === '/api/admin/db/cleanup' && $method === 'POST') {
+        require_once __DIR__ . '/../src/Controllers/AdminMaintenanceController.php';
+        AdminMaintenanceController::dbCleanup($pdo);
+    }
+    if ($path === '/api/admin/ratelimits' && $method === 'GET') {
+        require_once __DIR__ . '/../src/Controllers/AdminMaintenanceController.php';
+        AdminMaintenanceController::ratelimits($pdo);
+    }
+    if ($path === '/api/admin/ratelimits/clear' && $method === 'POST') {
+        require_once __DIR__ . '/../src/Controllers/AdminMaintenanceController.php';
+        AdminMaintenanceController::ratelimitsClear($pdo);
+    }
+    if ($path === '/api/admin/jobs' && $method === 'GET') {
+        require_once __DIR__ . '/../src/Controllers/AdminMaintenanceController.php';
+        AdminMaintenanceController::jobsList($pdo);
+    }
+    if ($path === '/api/admin/jobs' && $method === 'POST') {
+        require_once __DIR__ . '/../src/Controllers/AdminMaintenanceController.php';
+        AdminMaintenanceController::jobCreate($pdo);
+    }
+    if (preg_match('#^/api/admin/jobs/(\d+)/step$#', $path, $m) && $method === 'POST') {
+        require_once __DIR__ . '/../src/Controllers/AdminMaintenanceController.php';
+        AdminMaintenanceController::jobStep($pdo, (int)$m[1]);
+    }
+    if (preg_match('#^/api/admin/jobs/(\d+)$#', $path, $m) && $method === 'DELETE') {
+        require_once __DIR__ . '/../src/Controllers/AdminMaintenanceController.php';
+        AdminMaintenanceController::jobDelete($pdo, (int)$m[1]);
+    }
+    /* Task 163 (п.41): глобальный поиск по админке */
+    if ($path === '/api/admin/search' && $method === 'GET') {
+        require_once __DIR__ . '/../src/Controllers/AdminMaintenanceController.php';
+        AdminMaintenanceController::search($pdo);
+    }
+    /* Task 163 (п.27): блокировка IP из журнала входов */
+    if ($path === '/api/admin/logins/block' && $method === 'POST') {
+        require_once __DIR__ . '/../src/Controllers/AdminMaintenanceController.php';
+        AdminMaintenanceController::loginBlock($pdo);
+    }
+    if ($path === '/api/admin/logins/unblock' && $method === 'POST') {
+        require_once __DIR__ . '/../src/Controllers/AdminMaintenanceController.php';
+        AdminMaintenanceController::loginUnblock($pdo);
+    }
 
     /* ========== ADMIN: ANALYTICS (Task 133) ========== */
     if ($path === '/api/admin/analytics/summary' && $method === 'GET') {
@@ -832,6 +945,12 @@ $stmt->execute([$m[1]]);
         Auth::requireEditor();
         require_once __DIR__ . '/../src/Controllers/AdminImagesController.php';
         AdminImagesController::reorder($pdo, (int)$m[1]);
+    }
+    /* Task 163 (п.14): правка alt картинки товара */
+    if (preg_match('#^/api/admin/products/(\d+)/media/(\d+)/alt$#', $path, $m) && $method === 'POST') {
+        Auth::requireEditor();
+        require_once __DIR__ . '/../src/Controllers/AdminImagesController.php';
+        AdminImagesController::setAlt($pdo, (int)$m[1], (int)$m[2]);
     }
     if (preg_match('#^/api/admin/products/(\d+)/media/(\d+)$#', $path, $m) && $method === 'DELETE') {
         Auth::requireEditor();

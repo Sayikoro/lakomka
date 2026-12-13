@@ -160,21 +160,77 @@ class AdminImagesController
         $url = '/uploads/products/' . $relDir . '/' . $filename;
         $sort = self::nextSort($pdo, $productId);
 
+        /* Task 163 (п.14): alt заполняется СРАЗУ при загрузке —
+           «{Товар} — фото N». Пустой alt — это потерянное SEO и
+           недоступность; владельцу остаётся только поправить текст,
+           если хочет более точную формулировку. */
+        $alt = self::autoAlt($pdo, $productId, $sort);
+
         $pdo->prepare(
             "INSERT INTO product_images (product_id, url, alt, media_type, sort_order)
-             VALUES (?, ?, NULL, 'image', ?)"
-        )->execute([$productId, $url, $sort]);
+             VALUES (?, ?, ?, 'image', ?)"
+        )->execute([$productId, $url, $alt, $sort]);
 
         jsonResponse([
             'data' => [
                 'id'         => (int)$pdo->lastInsertId(),
                 'type'       => 'image',
                 'url'        => $url,
-                'alt'        => null,
+                'alt'        => $alt,
                 'sort_order' => $sort,
                 'optimized'  => $opt['note'],
             ],
         ], 201);
+    }
+
+    /**
+     * Task 163 (п.14): автогенерация alt по названию товара и порядку
+     * картинки. Служебное имя файла в alt не попадает — оно техническое.
+     */
+    private static function autoAlt(PDO $pdo, int $productId, int $sort): ?string
+    {
+        try {
+            $st = $pdo->prepare('SELECT name FROM products WHERE id = ?');
+            $st->execute([$productId]);
+            $name = trim((string)$st->fetchColumn());
+            if ($name === '') {
+                return null;
+            }
+            return mb_substr($name, 0, 180) . ' — фото ' . ($sort + 1);
+        } catch (Throwable $e) {
+            return null;
+        }
+    }
+
+    /* ============================================================
+       Task 163 (п.14): ПРАВКА ALT
+       POST /api/admin/products/{id}/media/{imageId}/alt {alt}
+       Пустая строка = очистить (тогда заполним автотекстом).
+       ============================================================ */
+    public static function setAlt(PDO $pdo, int $productId, int $imageId): void
+    {
+        Auth::requireAuth();
+
+        $body = json_decode((string)(file_get_contents('php://input') ?: ''), true) ?? [];
+        $alt = mb_substr(trim((string)($body['alt'] ?? '')), 0, 200);
+
+        $st = $pdo->prepare(
+            "SELECT id, sort_order FROM product_images
+             WHERE id = ? AND product_id = ? AND media_type = 'image'"
+        );
+        $st->execute([$imageId, $productId]);
+        $row = $st->fetch();
+        if ($row === false) {
+            jsonResponse(['error' => 'Картинка не найдена'], 404);
+        }
+
+        if ($alt === '') {
+            $alt = self::autoAlt($pdo, $productId, (int)$row['sort_order']) ?? '';
+        }
+
+        $pdo->prepare('UPDATE product_images SET alt = ? WHERE id = ?')->execute([$alt !== '' ? $alt : null, $imageId]);
+
+        jsonResponse(['data' => ['id' => $imageId, 'alt' => $alt !== '' ? $alt : null]]);
     }
 
     /* ============================================================

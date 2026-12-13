@@ -93,6 +93,12 @@ export function MediaGallery({ open, onClose, onPick, accept = "all", apiUrl = "
   const [videoRoot, setVideoRoot] = useState("");   // текст в поле ввода
   const [videoFolder, setVideoFolder] = useState(""); // применённая папка
   const [savingFolder, setSavingFolder] = useState(false);
+  /* Task 163 (п.12): фильтры по размеру/дате и сортировка.
+     Размер и mtime уже приходят в entries — фильтруем на клиенте. */
+  const [minSizeKb, setMinSizeKb] = useState(0);
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
+  const [sortBy, setSortBy] = useState<"name" | "new" | "size">("new");
 
   const load = useCallback(
     async (p: string) => {
@@ -236,24 +242,42 @@ export function MediaGallery({ open, onClose, onPick, accept = "all", apiUrl = "
 
   const visible = useMemo(() => {
     const q = search.trim().toLowerCase();
+    /* Фильтры Task 163: минимальный размер (КБ) и диапазон дат (mtime) */
+    const minBytes = minSizeKb > 0 ? minSizeKb * 1024 : 0;
+    const fromTs = dateFrom ? new Date(`${dateFrom}T00:00:00`).getTime() : 0;
+    const toTs = dateTo ? new Date(`${dateTo}T23:59:59`).getTime() : 0;
+    const passFilters = (e: Entry): boolean =>
+      (minBytes === 0 || e.size >= minBytes)
+      && (fromTs === 0 || e.mtime * 1000 >= fromTs)
+      && (toTs === 0 || e.mtime * 1000 <= toTs);
+    const bySort = (a: Entry, b: Entry): number => {
+      if (sortBy === "size") return b.size - a.size;
+      if (sortBy === "name") return a.name.localeCompare(b.name, "ru");
+      return b.mtime - a.mtime; // «new» — свежие сверху
+    };
     /* Режим «Видео»: плоский список всех найденных видео + поиск по имени/папке */
     if (filter === "video" && videos !== null) {
-      return videos.filter(
-        (e) =>
-          !q ||
-          e.name.toLowerCase().includes(q) ||
-          (e.folder ?? "").toLowerCase().includes(q),
-      );
+      return videos
+        .filter(
+          (e) =>
+            (!q || e.name.toLowerCase().includes(q) || (e.folder ?? "").toLowerCase().includes(q))
+            && passFilters(e),
+        )
+        .sort(bySort);
     }
-    return (folder?.entries ?? []).filter((e) => {
+    const list = (folder?.entries ?? []).filter((e) => {
       if (e.type === "dir") return !q || e.name.toLowerCase().includes(q);
       const kind = extKind(e.name);
       if (!kind) return false; // не медиа — не показываем
       if (filter !== "all" && kind !== filter) return false;
       if (q && !e.name.toLowerCase().includes(q)) return false;
-      return true;
+      return passFilters(e);
     });
-  }, [folder, filter, search, videos]);
+    /* Папки всегда сверху и по имени; файлы — по выбранной сортировке */
+    const dirs = list.filter((e) => e.type === "dir").sort((a, b) => a.name.localeCompare(b.name, "ru"));
+    const files = list.filter((e) => e.type !== "dir").sort(bySort);
+    return [...dirs, ...files];
+  }, [folder, filter, search, videos, minSizeKb, dateFrom, dateTo, sortBy]);
 
   const dirs = filter === "video" ? [] : visible.filter((e) => e.type === "dir");
   const files = visible.filter((e) => e.type !== "dir" && (e.public_url ?? e.url));
@@ -391,6 +415,59 @@ export function MediaGallery({ open, onClose, onPick, accept = "all", apiUrl = "
                 className="w-40 rounded-lg border border-[var(--color-border)] px-3 py-1.5 text-sm placeholder:text-xs focus:border-[var(--color-primary)] focus:outline-none"
               />
             </div>
+          </div>
+          {/* Task 163 (п.12): размер/дата/сортировка — вторая строка фильтров.
+              Только для файлов (в режиме видео тоже работает). */}
+          <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
+            <span className="text-[var(--color-muted)]">Размер ≥</span>
+            <select
+              value={minSizeKb}
+              onChange={(e) => setMinSizeKb(Number(e.target.value))}
+              aria-label="Минимальный размер файла"
+              className="rounded-lg border border-[var(--color-border)] bg-[var(--color-card)] px-2 py-1 text-xs"
+            >
+              <option value={0}>любой</option>
+              <option value={100}>100 КБ</option>
+              <option value={500}>500 КБ</option>
+              <option value={1024}>1 МБ</option>
+              <option value={5120}>5 МБ</option>
+            </select>
+            <span className="text-[var(--color-muted)]">Дата с</span>
+            <input
+              type="date"
+              value={dateFrom}
+              onChange={(e) => setDateFrom(e.target.value)}
+              aria-label="Дата от"
+              className="rounded-lg border border-[var(--color-border)] bg-[var(--color-card)] px-2 py-1 text-xs"
+            />
+            <span className="text-[var(--color-muted)]">по</span>
+            <input
+              type="date"
+              value={dateTo}
+              onChange={(e) => setDateTo(e.target.value)}
+              aria-label="Дата до"
+              className="rounded-lg border border-[var(--color-border)] bg-[var(--color-card)] px-2 py-1 text-xs"
+            />
+            <span className="text-[var(--color-muted)]">Сортировка</span>
+            <select
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value as "name" | "new" | "size")}
+              aria-label="Сортировка файлов"
+              className="rounded-lg border border-[var(--color-border)] bg-[var(--color-card)] px-2 py-1 text-xs"
+            >
+              <option value="new">сначала новые</option>
+              <option value="name">по имени</option>
+              <option value="size">по размеру</option>
+            </select>
+            {(minSizeKb > 0 || dateFrom || dateTo) && (
+              <button
+                type="button"
+                onClick={() => { setMinSizeKb(0); setDateFrom(""); setDateTo(""); }}
+                className="rounded border border-[var(--color-border)] px-2 py-1 hover:border-[var(--color-primary)]"
+              >
+                сбросить фильтры
+              </button>
+            )}
           </div>
         </div>
 
