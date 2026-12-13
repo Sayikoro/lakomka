@@ -1,8 +1,9 @@
 /* Task 164 e2e: вкладка «Безопасность» в Настройках (стенд :8101).
  * A) Логин сид-админа (без 2FA) → Настройки → вкладка «Безопасность»:
  *    4 суб-вкладки (2ФА / Входы / Журнал действий / Щит).
- * B) 2FA через UI: «Включить» → секрет → код (RFC 6238 считаем в тесте)
- *    → «включена»; таблица пользователей показывает статус.
+ * B) 2FA через UI: «Включить» → QR (Task 165) + секрет группами по 4 →
+ *    код (RFC 6238 считаем в тесте) → «включена»; таблица пользователей
+ *    показывает статус.
  * C) Вход с 2FA через UI: логаут → пароль → поле login-totp → код → дашборд.
  * D) Супер-админ сбрасывает 2FA из «Безопасности» → «выключена»,
  *    журнал действий содержит метку сброса.
@@ -101,9 +102,20 @@ async function apiLogin(BASE, body) {
   (await adminRow.count()) > 0 ? ok("таблица: строка сид-админа") : bad("таблица: нет строки админа");
 
   await ap.locator('[data-testid="totp-start"]').click();
-  await ap.locator('[data-testid="totp-secret"]').waitFor({ state: "visible", timeout: 15000 }).catch(() => {});
-  const secret = (await ap.locator('[data-testid="totp-secret"]').textContent().catch(() => "")).trim();
-  secret.length >= 16 ? ok(`настройка: секрет показан (${secret.length} симв.)`) : bad(`секрет: «${secret}»`);
+  await ap.locator('[data-testid="totp-qr"]').waitFor({ state: "visible", timeout: 15000 }).catch(() => {});
+  (await ap.locator('[data-testid="totp-qr"]').count()) > 0
+    ? ok("настройка: QR-код для сканирования показан (Task 165)")
+    : bad("настройка: QR-кода нет — привязать приложение нечем");
+  await ap.locator('[data-testid="totp-copy"]').waitFor({ state: "attached", timeout: 15000 }).catch(() => {});
+  (await ap.locator('[data-testid="totp-copy"]').count()) > 0
+    ? ok("настройка: кнопка копирования секрета")
+    : bad("настройка: нет кнопки копирования секрета");
+  const secretRaw = (await ap.locator('[data-testid="totp-secret"]').textContent().catch(() => "")).trim();
+  /^[A-Z2-7]{4}( [A-Z2-7]{4})*$/.test(secretRaw)
+    ? ok(`настройка: секрет показан группами по 4 (${secretRaw.length} симв. с пробелами)`)
+    : bad(`секрет не группирован: «${secretRaw.slice(0, 40)}»`);
+  const secret = secretRaw.replace(/\s+/g, "");
+  /^[A-Z2-7]{32}$/.test(secret) ? ok("настройка: секрет без пробелов — 32 симв. Base32") : bad(`секрет: «${secret}»`);
   const code1 = totpAt(secret);
   await ap.locator('[data-testid="totp-code"]').fill(code1);
   await ap.getByRole("button", { name: "Включить", exact: true }).click();

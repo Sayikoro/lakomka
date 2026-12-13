@@ -8,6 +8,7 @@
  * украденный пароль сам по себе в админку не попадёт. */
 
 import { useCallback, useEffect, useState } from "react";
+import { QrCode } from "./QrCode";
 
 type Stage = "idle" | "setup" | "enabled";
 
@@ -21,6 +22,7 @@ export function AccountSecurity({ onStatusChange }: { onStatusChange?: () => voi
   const [otpauth, setOtpauth] = useState("");
   const [code, setCode] = useState("");
   const [password, setPassword] = useState("");
+  const [copied, setCopied] = useState(false);
 
   /* Статус 2FA + email текущего пользователя (лёгкие запросы при монтировании) */
   const checkStatus = useCallback(async () => {
@@ -95,6 +97,21 @@ export function AccountSecurity({ onStatusChange }: { onStatusChange?: () => voi
       setNote("Ошибка сети");
     } finally {
       setBusy(false);
+    }
+  }
+
+  /* Task 165: секрет группами по 4 — читать с экрана заметно проще, чем
+   * сплошную строку из 32 символов (одна пропущенная буква — и коды
+   * никогда не совпадут). Копируется всегда ЧИСТЫЙ секрет без пробелов. */
+  const groupedSecret = secret.replace(/(.{4})/g, "$1 ").trim();
+
+  async function copySecret() {
+    try {
+      await navigator.clipboard.writeText(secret);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setNote("Не удалось скопировать — выделите секрет и скопируйте вручную");
     }
   }
 
@@ -175,17 +192,43 @@ export function AccountSecurity({ onStatusChange }: { onStatusChange?: () => voi
       ) : stage === "setup" ? (
         <div className="space-y-3" data-testid="totp-setup">
           <p className="text-sm text-[var(--color-body)]">
-            1. Добавьте секрет в приложение-аутентификатор (Google Authenticator,
-            Яндекс.Ключ, 1Password…): отсканируйте ссылку
-            {" "}
-            <a href={otpauth} className="break-all text-[var(--color-primary)] underline">
-              otpauth://…
-            </a>{" "}
-            или введите код вручную:
+            1. Отсканируйте QR-код приложением-аутентификатором (Google
+            Authenticator, Яндекс.Ключ, 1Password…):
           </p>
-          <p className="break-all rounded-lg bg-[var(--color-bg-soft)] p-2 font-mono text-sm" data-testid="totp-secret">
-            {secret}
-          </p>
+          <div className="flex justify-center rounded-xl bg-white p-3">
+            <QrCode value={otpauth} size={192} />
+          </div>
+          <details className="rounded-lg border border-[var(--color-border)] p-2">
+            <summary className="cursor-pointer text-xs text-[var(--color-muted)]">
+              Нет камеры рядом? Введите секрет вручную
+            </summary>
+            <div className="mt-2 space-y-2">
+              <p
+                className="break-all rounded-lg bg-[var(--color-bg-soft)] p-2 font-mono text-sm tracking-widest"
+                data-testid="totp-secret"
+              >
+                {groupedSecret}
+              </p>
+              <div className="flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => void copySecret()}
+                  className="rounded-lg border border-[var(--color-border)] px-3 py-1.5 text-xs font-medium hover:border-[var(--color-primary)]"
+                  data-testid="totp-copy"
+                >
+                  {copied ? "Скопировано" : "Скопировать секрет"}
+                </button>
+                <a href={otpauth} className="break-all text-xs text-[var(--color-primary)] underline">
+                  otpauth://…
+                </a>
+              </div>
+              <p className="text-xs text-[var(--color-muted)]">
+                В приложении — «+» → «Ввести ключ настройки», тип — «По времени
+                (TOTP)». Код копируется без пробелов: пробелы выше — только для
+                удобства чтения, при ручном вводе их набирать не нужно.
+              </p>
+            </div>
+          </details>
           <p className="text-sm">2. Введите код из приложения для подтверждения:</p>
           <input
             inputMode="numeric"
