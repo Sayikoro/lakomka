@@ -8,6 +8,8 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { UsersTable } from "@/components/admin/UsersTable";
+/* Task 167 (пп. 3, 7): скелетон и empty-state с кнопкой */
+import { EmptyState, TableSkeleton } from "@/components/admin/TableStates";
 
 export interface AdminUser {
   id: number;
@@ -22,6 +24,8 @@ export default function AdminUsersPage() {
   const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "/api";
   const [users, setUsers] = useState<AdminUser[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /* Task 167 (п.8): повторная загрузка при ошибке (кнопка «повторить») */
+  const [retryTick, setRetryTick] = useState(0);
 
   useEffect(() => {
     let alive = true;
@@ -48,7 +52,7 @@ export default function AdminUsersPage() {
     return () => {
       alive = false;
     };
-  }, [apiUrl]);
+  }, [apiUrl, retryTick]);
 
   return (
     <div>
@@ -70,12 +74,35 @@ export default function AdminUsersPage() {
       {error && (
         <div className="mb-4 rounded-[var(--radius-card)] border border-red-200 bg-red-50 p-4 text-sm text-red-700">
           {error}
+          <button
+            type="button"
+            data-testid="users-retry"
+            onClick={() => {
+              setError(null);
+              setRetryTick((t) => t + 1);
+            }}
+            className="ml-3 text-xs font-medium underline"
+          >
+            повторить
+          </button>
         </div>
       )}
 
       {users === null ? (
-        <div className="rounded-[var(--radius-card)] border border-[var(--color-border)] bg-[var(--color-card)] p-12 text-center text-sm text-[var(--color-muted)]">
-          Загрузка…
+        <TableSkeleton testId="users-skeleton" rows={4} cols={4} />
+      ) : users.length === 0 ? (
+        <div className="admin-card" data-testid="users-empty">
+          <EmptyState
+            title="Пользователей нет"
+            hint="Добавьте сотрудника — он получит свой логин и роль (супер-админ, редактор или просмотр)."
+          >
+            <Link
+              href="/admin/users/new"
+              className="rounded-[var(--radius-btn)] bg-[var(--color-primary)] px-4 py-2 text-sm font-medium text-white hover:bg-[var(--color-primary-hover)]"
+            >
+              + Добавить пользователя
+            </Link>
+          </EmptyState>
         </div>
       ) : (
         <UsersTable initialUsers={users} />

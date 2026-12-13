@@ -21,6 +21,8 @@ import {
   ORDER_STATUS_COLORS,
   ORDER_STATUS_LABELS,
 } from "@/lib/order-status";
+/* Task 167 (пп. 3, 7, 13): скелетон, empty-state с кнопками, sticky-шапка */
+import { EmptyState, TableSkeleton } from "@/components/admin/TableStates";
 
 interface OrderRow {
   id: number;
@@ -109,6 +111,8 @@ export default function AdminOrdersPage() {
 
   /* Токен-гард: устаревшие ответы отбрасываются */
   const seqRef = useRef(0);
+  /* Task 167 (п.8): ручной повтор при ошибке загрузки */
+  const [retryTick, setRetryTick] = useState(0);
 
   /* Task 152: начальные фильтры из URL — плитки-тревоги дашборда ведут на
    * /admin/orders?email=0. Читаем ПОСЛЕ гидрации, чтобы не расходиться
@@ -181,7 +185,7 @@ export default function AdminOrdersPage() {
       }
     }, 300);
     return () => clearTimeout(t);
-  }, [apiUrl, query]);
+  }, [apiUrl, query, retryTick]);
 
   const csvHref = useMemo(() => {
     const q = new URLSearchParams(query);
@@ -314,31 +318,70 @@ export default function AdminOrdersPage() {
       {error && (
         <div className="mb-4 rounded-[var(--radius-card)] border border-red-200 bg-red-50 p-4 text-sm text-red-700">
           {error}
+          <button
+            type="button"
+            data-testid="orders-retry"
+            onClick={() => {
+              setError(null);
+              setRetryTick((t) => t + 1);
+            }}
+            className="ml-3 text-xs font-medium underline"
+          >
+            повторить
+          </button>
         </div>
       )}
 
       {orders === null ? (
-        <div className="admin-card p-12 text-center text-sm text-[var(--color-muted)]">
-          Загрузка…
-        </div>
+        /* Task 167 (п.3): скелетон вместо прежней надписи ожидания */
+        <TableSkeleton testId="orders-skeleton" rows={7} cols={7} />
       ) : orders.length === 0 ? (
-        <div className="admin-card p-12 text-center text-[var(--color-muted)]">
-          {hasFilters ? "По фильтрам ничего не найдено" : "Заказов пока нет"}
+        /* Task 167 (п.7): осмысленный пустой экран с кнопками */
+        <div className="admin-card" data-testid="orders-empty">
+          <EmptyState
+            title={hasFilters ? "По фильтрам ничего не найдено" : "Заказов пока нет"}
+            hint={
+              hasFilters
+                ? "Под фильтры не попал ни один заказ — попробуйте ослабить условия или другой период."
+                : "Здесь появятся заказы с витрины: после первого оформленного заказа он отразится через несколько секунд."
+            }
+          >
+            {hasFilters ? (
+              <button
+                type="button"
+                data-testid="orders-empty-reset"
+                onClick={resetFilters}
+                className="rounded-[var(--radius-btn)] bg-[var(--color-primary)] px-4 py-2 text-sm font-medium text-white hover:bg-[var(--color-primary-hover)]"
+              >
+                Сбросить фильтры
+              </button>
+            ) : (
+              <a
+                href="/"
+                target="_blank"
+                rel="noreferrer"
+                className="rounded-[var(--radius-btn)] bg-[var(--color-primary)] px-4 py-2 text-sm font-medium text-white hover:bg-[var(--color-primary-hover)]"
+              >
+                Открыть витрину
+              </a>
+            )}
+          </EmptyState>
         </div>
       ) : (
         <>
-          {/* ── Десктоп: таблица ── */}
-          <div className={`admin-card hidden overflow-x-auto transition-opacity lg:block ${fetching ? "opacity-60" : ""}`}>
+          {/* ── Десктоп: таблица (max-h + overflow — sticky-шапка работает
+                внутри собственной прокрутки; Task 167 п.13) ── */}
+          <div className={`admin-card hidden max-h-[70vh] overflow-auto transition-opacity lg:block ${fetching ? "opacity-60" : ""}`}>
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-[var(--color-border)] text-left text-xs uppercase tracking-wide text-[var(--color-muted)]">
-                  <th className="p-3">Номер</th>
-                  <th className="p-3">Дата</th>
-                  <th className="p-3">Клиент</th>
-                  <th className="p-3">Телефон</th>
-                  <th className="p-3">Состав</th>
-                  <th className="p-3 text-right">Сумма</th>
-                  <th className="p-3">Статус</th>
+                  <th className="sticky top-0 z-10 border-b border-[var(--color-border)] bg-[var(--color-card)] p-3">Номер</th>
+                  <th className="sticky top-0 z-10 border-b border-[var(--color-border)] bg-[var(--color-card)] p-3">Дата</th>
+                  <th className="sticky top-0 z-10 border-b border-[var(--color-border)] bg-[var(--color-card)] p-3">Клиент</th>
+                  <th className="sticky top-0 z-10 border-b border-[var(--color-border)] bg-[var(--color-card)] p-3">Телефон</th>
+                  <th className="sticky top-0 z-10 border-b border-[var(--color-border)] bg-[var(--color-card)] p-3">Состав</th>
+                  <th className="sticky top-0 z-10 border-b border-[var(--color-border)] bg-[var(--color-card)] p-3 text-right">Сумма</th>
+                  <th className="sticky top-0 z-10 border-b border-[var(--color-border)] bg-[var(--color-card)] p-3">Статус</th>
                 </tr>
               </thead>
               <tbody>

@@ -32,6 +32,7 @@ import { NewOrdersBadge, UpdateBadge } from "@/components/admin/AdminIndicators"
 import { ThemeToggle } from "@/components/admin/ThemeToggle";
 import { AdminFeedbackProvider } from "@/components/admin/Feedback";
 import { GlobalSearch } from "@/components/admin/GlobalSearch";
+import { ApiConnectionBanner } from "@/components/admin/ApiConnection";
 import {
   IconAnalytics,
   IconBox,
@@ -373,6 +374,8 @@ export default function AdminLayout({
     <div className="admin-scope min-h-screen bg-[var(--color-bg-soft)]">
       {/* Тосты и подтверждения (Task 152) — на весь шелл админки */}
       <AdminFeedbackProvider>
+      {/* Task 167 (п.8): баннер «нет связи с API» + автопереподключение */}
+      <ApiConnectionBanner />
       {sidebar}
 
       {/* Затемнение под выезжающим меню (только < lg) */}

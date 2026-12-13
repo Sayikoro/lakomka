@@ -135,6 +135,9 @@ async function apiLogin(body) {
     await ctx.addCookies([{ name: "admin_token", value: token, url: BASE }]);
     const lp = await ctx.newPage();
     await lp.goto(BASE + "/admin", { waitUntil: "load", timeout: 30000 });
+    /* страница клиентская: карточка рисуется после /auth/me + данных —
+     * сначала ждём, потом считаем (раньше был флап count() сразу после load) */
+    await lp.locator('[data-testid="account-security"]').waitFor({ state: "visible", timeout: 15000 }).catch(() => {});
     (await lp.locator('[data-testid="account-security"]').count()) > 0
       ? ok("вход: админка открылась с 2FA-токеном, карточка «Аккаунт и безопасность» на месте")
       : bad("вход: карточки безопасности на «Обзоре» нет");

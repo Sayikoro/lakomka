@@ -35,6 +35,10 @@ import { SmartImg } from "@/components/ui/SmartImg";
 import { useConfirm } from "@/components/admin/Feedback";
 import { mockCategories } from "@/lib/mock-data";
 import type { AdminProduct } from "@/app/admin/products/page";
+/* Task 167 (пп. 3, 7, 9, 11, 13, 15): скелетоны, empty-states,
+ * настройки колонок/плотности в localStorage */
+import { EmptyState, TableSkeleton } from "@/components/admin/TableStates";
+import { useTablePrefs } from "@/components/admin/useTablePrefs";
 
 interface AdminCategory {
   id: number;
@@ -77,6 +81,17 @@ function pageNumbers(current: number, total: number): number[] {
   }
   return [...out].sort((a, b) => a - b);
 }
+
+/* Task 167 (п.9): скрываемые колонки — «Название» и чекбокс всегда на месте.
+ * Список синхронизирован с рендером thead/tbody ниже. */
+const HIDEABLE_COLUMNS: { key: string; label: string }[] = [
+  { key: "type", label: "Тип" },
+  { key: "price", label: "Цена" },
+  { key: "stock", label: "Остаток" },
+  { key: "catalog", label: "В кат." },
+  { key: "published", label: "Опубл." },
+  { key: "actions", label: "Действия" },
+];
 
 export function ProductsTable({ initialProducts, reload }: Props) {
   /* Task 163 (п.45): контекстные подтверждения (тосты/диалоги Task 152) */
@@ -130,6 +145,70 @@ export function ProductsTable({ initialProducts, reload }: Props) {
   /* Тост «удалено — отменить»: мягкое удаление без подтверждающих окон */
   const [undo, setUndo] = useState<{ ids: number[]; label: string; timer: number } | null>(null);
   const undoTimerRef = useRef<number | null>(null);
+
+  /* ── Task 167 (пп. 9, 15): настройки таблицы в localStorage ── */
+  const tablePrefs = useTablePrefs("products");
+  const [colsOpen, setColsOpen] = useState(false);
+  const colsWrapRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (!colsOpen) return;
+    const onDoc = (e: MouseEvent) => {
+      if (colsWrapRef.current && !colsWrapRef.current.contains(e.target as Node)) {
+        setColsOpen(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setColsOpen(false);
+    };
+    document.addEventListener("mousedown", onDoc);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDoc);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [colsOpen]);
+  const hiddenCols = useMemo(() => new Set(tablePrefs.hidden), [tablePrefs.hidden]);
+  const compact = tablePrefs.density === "compact";
+  /* один класс отступов для всех ячеек — иначе колонки «пляшут» между строками */
+  const cellCls = compact ? "px-2.5 py-1.5" : "px-3 py-3";
+
+  /* Task 167 (п.11): Shift-клик по чекбоксу выделяет ДИАПАЗОН строк
+   * от последнего отмеченного до текущего (стандарт почт и таблиц).
+   * Shift ловим в onMouseDown: React отдаёт onChange чекбокса из
+   * ТОГО ЖЕ click-диспетча, что и onClick (порядок плагинов не гарантирован),
+   * а у change-события shiftKey и вовсе нет (поймано e2e и мини-тестом). */
+  const lastCheckedIdRef = useRef<number | null>(null);
+  const shiftDownRef = useRef(false);
+  const onRowCheckbox = (p: AdminProduct, checked: boolean, shift: boolean) => {
+    /* Якорь диапазона фиксируем ДО setSelected: updater React выполняет
+     * ОТЛОЖЕННО (на рендере), а присваивание lastCheckedIdRef.current = p.id
+     * ниже — синхронно, поэтому чтение ref ВНУТРИ updater'а давало уже
+     * НОВОЕ значение (диапазон схлопывался в одну строку — поймано
+     * диагностикой e2e: a===b===indexOf(p.id)). */
+    const anchor = lastCheckedIdRef.current;
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (shift && anchor !== null) {
+        const ids = products.map((x) => x.id);
+        const a = ids.indexOf(anchor);
+        const b = ids.indexOf(p.id);
+        if (a !== -1 && b !== -1) {
+          const [lo, hi] = a <= b ? [a, b] : [b, a];
+          for (let i = lo; i <= hi; i++) next.add(ids[i]);
+          return next;
+        }
+      }
+      if (checked) next.add(p.id);
+      else next.delete(p.id);
+      return next;
+    });
+    lastCheckedIdRef.current = p.id;
+  };
+
+  /* Task 167 (п.3): скелетон вместо пустой таблицы, пока идёт первый
+   * собственный запрос (легаси-данные родителя не показываем — они
+   * обманчиво полные, а фильтры уже серверные). */
+  const [firstLoaded, setFirstLoaded] = useState(false);
 
   /* ── Фильтры каталога (Task 90) ── */
   const [categories, setCategories] = useState<AdminCategory[] | null>(null);
@@ -317,7 +396,10 @@ export function ProductsTable({ initialProducts, reload }: Props) {
           setError(e instanceof Error ? e.message : "Ошибка сети");
         }
       } finally {
-        if (token === fetchToken.current) setFetching(false);
+        if (token === fetchToken.current) {
+          setFetching(false);
+          setFirstLoaded(true);
+        }
       }
     }, 250);
     return () => window.clearTimeout(t);
@@ -368,6 +450,13 @@ export function ProductsTable({ initialProducts, reload }: Props) {
     filter !== "all" ||
     weightActive ||
     priceActive;
+
+  /* Task 167 (п.9): сколько колонок реально отрисовано — для colSpan
+   * пустого состояния (название + чекбокс + неотключённые). */
+  const visibleColCount =
+    1 +
+    HIDEABLE_COLUMNS.filter((c) => !hiddenCols.has(c.key)).length +
+    (filter !== "deleted" ? 1 : 0);
 
   const resetFilters = () => {
     setSearchInput("");
@@ -593,6 +682,79 @@ export function ProductsTable({ initialProducts, reload }: Props) {
             ))}
           </select>
         </label>
+        {/* Task 167 (п.15): плотность строк — компактный режим вмещает вдвое больше строк */}
+        <button
+          type="button"
+          data-testid="density-toggle"
+          onClick={() => tablePrefs.setDensity(compact ? "comfortable" : "compact")}
+          title={compact ? "Переключить на обычную плотность строк" : "Компактные строки — больше строк на экране"}
+          aria-pressed={compact}
+          className="rounded-lg border border-[var(--color-border)] p-2 text-[var(--color-muted)] transition-colors hover:border-[var(--color-primary)] hover:text-[var(--color-primary)]"
+        >
+          {compact ? (
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+              <line x1="4" y1="7" x2="20" y2="7" />
+              <line x1="4" y1="12" x2="20" y2="12" />
+              <line x1="4" y1="17" x2="20" y2="17" />
+            </svg>
+          ) : (
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+              <line x1="4" y1="6" x2="20" y2="6" />
+              <line x1="4" y1="12" x2="20" y2="12" />
+              <line x1="4" y1="18" x2="20" y2="18" />
+            </svg>
+          )}
+          <span className="sr-only">Плотность строк</span>
+        </button>
+        {/* Task 167 (п.9): какие колонки показывать (запоминается в браузере) */}
+        <div ref={colsWrapRef} className="relative">
+          <button
+            type="button"
+            data-testid="cols-toggle"
+            onClick={() => setColsOpen((o) => !o)}
+            aria-expanded={colsOpen}
+            className="flex items-center gap-1.5 rounded-lg border border-[var(--color-border)] px-2.5 py-2 text-sm text-[var(--color-muted)] transition-colors hover:border-[var(--color-primary)] hover:text-[var(--color-primary)]"
+          >
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <rect x="3" y="3" width="18" height="18" rx="2" />
+              <line x1="9.5" y1="3" x2="9.5" y2="21" />
+            </svg>
+            Колонки
+          </button>
+          {colsOpen && (
+            <div
+              data-testid="cols-menu"
+              /* z-[60]: панель фильтров может переносить кнопку «Колонки» на
+               * вторую строку у левого края — меню открывается влево и без
+               * высокого z залезает ПОД сайдбар (z-50), где его нельзя
+               * прочитать и кликнуть (поймано e2e 167). */
+              className="absolute right-0 top-full z-[60] mt-1 w-56 rounded-xl border border-[var(--color-border)] bg-[var(--color-card)] p-2 shadow-lg"
+            >
+              {HIDEABLE_COLUMNS.map((c) => (
+                <label
+                  key={c.key}
+                  className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-[var(--color-body)] hover:bg-[var(--color-bg-soft)]"
+                >
+                  <input
+                    type="checkbox"
+                    checked={!hiddenCols.has(c.key)}
+                    onChange={() => tablePrefs.toggleColumn(c.key)}
+                    className="accent-[var(--color-primary)]"
+                  />
+                  {c.label}
+                </label>
+              ))}
+              <button
+                type="button"
+                data-testid="cols-reset"
+                onClick={tablePrefs.showAllColumns}
+                className="mt-1 w-full border-t border-[var(--color-border)] px-2 pt-2 text-xs text-[var(--color-muted)] hover:text-[var(--color-primary)]"
+              >
+                Показать все колонки
+              </button>
+            </div>
+          )}
+        </div>
       </div>
 
       {/* ── Панель фильтров каталога: плитки категорий + ползунки цены/веса ── */}
@@ -727,6 +889,16 @@ export function ProductsTable({ initialProducts, reload }: Props) {
       {error && (
         <div className="mb-3 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
           {error}
+          {/* Task 167 (п.8): ручной повтор рядом с ошибкой */}
+          <button
+            onClick={() => {
+              setError(null);
+              reloadSelf();
+            }}
+            className="ml-3 text-xs font-medium underline"
+          >
+            повторить
+          </button>
           <button onClick={() => setError(null)} className="ml-3 text-xs underline">закрыть</button>
         </div>
       )}
@@ -830,12 +1002,19 @@ export function ProductsTable({ initialProducts, reload }: Props) {
         </div>
       )}
 
-      <div className="overflow-x-auto rounded-[var(--radius-card)] border border-[var(--color-border)] bg-[var(--color-card)]">
+      {/* ── Скелетон первого запроса (Task 167 п.3) или таблица ── */}
+      {!firstLoaded ? (
+        <TableSkeleton testId="products-skeleton" rows={8} cols={7} />
+      ) : (
+      <div className="max-h-[70vh] overflow-auto rounded-[var(--radius-card)] border border-[var(--color-border)] bg-[var(--color-card)]">
         <table className="w-full text-sm">
           <thead>
-            <tr className="border-b border-[var(--color-border)] text-left text-xs uppercase tracking-wide text-[var(--color-muted)]">
+            {/* Task 167 (п.13): sticky-заголовок — при прокрутке длинного списка
+                названия колонок остаются видимыми (граница на th, не на tr,
+                иначе прилипшая шапка остаётся без разделителя). */}
+            <tr className="text-left text-xs uppercase tracking-wide text-[var(--color-muted)]">
               {filter !== "deleted" && (
-                <th className="w-10 p-3 text-center">
+                <th className={`sticky top-0 z-10 w-10 border-b border-[var(--color-border)] bg-[var(--color-card)] text-center ${cellCls}`}>
                   <input
                     type="checkbox"
                     aria-label="Выбрать всё"
@@ -851,13 +1030,25 @@ export function ProductsTable({ initialProducts, reload }: Props) {
                   />
                 </th>
               )}
-              <th className="p-3">Название</th>
-              <th className="p-3">Тип</th>
-              <th className="p-3 text-right">Цена</th>
-              <th className="p-3 text-right">Остаток</th>
-              <th className="p-3 text-center">В кат.</th>
-              <th className="p-3 text-center">Опубл.</th>
-              <th className="p-3"></th>
+              <th className={`sticky top-0 z-10 border-b border-[var(--color-border)] bg-[var(--color-card)] ${cellCls}`}>Название</th>
+              {!hiddenCols.has("type") && (
+                <th className={`sticky top-0 z-10 border-b border-[var(--color-border)] bg-[var(--color-card)] ${cellCls}`}>Тип</th>
+              )}
+              {!hiddenCols.has("price") && (
+                <th className={`sticky top-0 z-10 border-b border-[var(--color-border)] bg-[var(--color-card)] text-right ${cellCls}`}>Цена</th>
+              )}
+              {!hiddenCols.has("stock") && (
+                <th className={`sticky top-0 z-10 border-b border-[var(--color-border)] bg-[var(--color-card)] text-right ${cellCls}`}>Остаток</th>
+              )}
+              {!hiddenCols.has("catalog") && (
+                <th className={`sticky top-0 z-10 border-b border-[var(--color-border)] bg-[var(--color-card)] text-center ${cellCls}`}>В кат.</th>
+              )}
+              {!hiddenCols.has("published") && (
+                <th className={`sticky top-0 z-10 border-b border-[var(--color-border)] bg-[var(--color-card)] text-center ${cellCls}`}>Опубл.</th>
+              )}
+              {!hiddenCols.has("actions") && (
+                <th className={`sticky top-0 z-10 border-b border-[var(--color-border)] bg-[var(--color-card)] ${cellCls}`} />
+              )}
             </tr>
           </thead>
           <tbody>
@@ -872,22 +1063,19 @@ export function ProductsTable({ initialProducts, reload }: Props) {
                   } ${isDeletedRow ? "bg-orange-50/50" : ""}`}
                 >
                   {!isDeletedRow && (
-                    <td className="p-3 text-center">
+                    <td className={`text-center ${cellCls}`}>
                       <input
                         type="checkbox"
                         aria-label={`Выбрать «${p.name}»`}
                         checked={selected.has(p.id)}
-                        onChange={(e) => {
-                          const next = new Set(selected);
-                          if (e.target.checked) next.add(p.id);
-                          else next.delete(p.id);
-                          setSelected(next);
-                        }}
+                        /* Task 167 (п.11): Shift-клик — выделить диапазон */
+                        onMouseDown={(e) => { shiftDownRef.current = e.shiftKey; }}
+                        onChange={(e) => onRowCheckbox(p, e.target.checked, shiftDownRef.current)}
                         className="accent-[var(--color-primary)]"
                       />
                     </td>
                   )}
-                  <td className="p-3">
+                  <td className={cellCls}>
                     <Link href={`/admin/products/edit?id=${p.id}`} className="hover:text-[var(--color-primary)]">
                       {p.name}
                     </Link>
@@ -927,12 +1115,15 @@ export function ProductsTable({ initialProducts, reload }: Props) {
                       </span>
                     )}
                   </td>
-                  <td className="p-3">
-                    <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-medium ${TYPE_BADGE[p.type] ?? "bg-gray-100"}`}>
-                      {TYPE_LABEL[p.type] ?? p.type}
-                    </span>
-                  </td>
-                  <td className="p-3 text-right">
+                  {!hiddenCols.has("type") && (
+                    <td className={cellCls}>
+                      <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-medium ${TYPE_BADGE[p.type] ?? "bg-gray-100"}`}>
+                        {TYPE_LABEL[p.type] ?? p.type}
+                      </span>
+                    </td>
+                  )}
+                  {!hiddenCols.has("price") && (
+                  <td className={`text-right ${cellCls}`}>
                     {/* Task 157: inline-правка цены/остатка (была ранее) + коммит по Enter
                         и aria-label — раньше сохранение было только по клику мимо поля. */}
                     <input
@@ -949,7 +1140,9 @@ export function ProductsTable({ initialProducts, reload }: Props) {
                       className="w-24 rounded border border-[var(--color-border)] px-2 py-1 text-right text-sm"
                     />
                   </td>
-                  <td className="p-3 text-right">
+                  )}
+                  {!hiddenCols.has("stock") && (
+                  <td className={`text-right ${cellCls}`}>
                     <input
                       type="number"
                       aria-label="Остаток, шт"
@@ -964,27 +1157,33 @@ export function ProductsTable({ initialProducts, reload }: Props) {
                       className="w-20 rounded border border-[var(--color-border)] px-2 py-1 text-right text-sm"
                     />
                   </td>
-                  <td className="p-3 text-center">
-                    {isRecipe ? (
-                      <span className="text-xs text-[var(--color-muted)]">—</span>
-                    ) : (
+                  )}
+                  {!hiddenCols.has("catalog") && (
+                    <td className={`text-center ${cellCls}`}>
+                      {isRecipe ? (
+                        <span className="text-xs text-[var(--color-muted)]">—</span>
+                      ) : (
+                        <input
+                          type="checkbox"
+                          checked={p.show_in_catalog === 1}
+                          onChange={(e) => patch(p.id, { show_in_catalog: e.target.checked ? 1 : 0 })}
+                          className="accent-[var(--color-primary)]"
+                        />
+                      )}
+                    </td>
+                  )}
+                  {!hiddenCols.has("published") && (
+                    <td className={`text-center ${cellCls}`}>
                       <input
                         type="checkbox"
-                        checked={p.show_in_catalog === 1}
-                        onChange={(e) => patch(p.id, { show_in_catalog: e.target.checked ? 1 : 0 })}
+                        checked={p.is_published === 1}
+                        onChange={(e) => patch(p.id, { is_published: e.target.checked ? 1 : 0 })}
                         className="accent-[var(--color-primary)]"
                       />
-                    )}
-                  </td>
-                  <td className="p-3 text-center">
-                    <input
-                      type="checkbox"
-                      checked={p.is_published === 1}
-                      onChange={(e) => patch(p.id, { is_published: e.target.checked ? 1 : 0 })}
-                      className="accent-[var(--color-primary)]"
-                    />
-                  </td>
-                  <td className="p-3 text-right whitespace-nowrap">
+                    </td>
+                  )}
+                  {!hiddenCols.has("actions") && (
+                  <td className={`whitespace-nowrap text-right ${cellCls}`}>
                     {isDeletedRow ? (
                       <>
                         <button
@@ -1097,21 +1296,58 @@ export function ProductsTable({ initialProducts, reload }: Props) {
                       </>
                     )}
                   </td>
+                  )}
                 </tr>
               );
             })}
+            {/* Task 167 (п.7): пустое состояние с кнопками действий */}
             {products.length === 0 && (
               <tr>
-                <td colSpan={8} className="p-10 text-center text-sm text-[var(--color-muted)]">
-                  {filter === "deleted"
-                    ? "Корзина пуста."
-                    : "Ничего не найдено — попробуйте изменить или сбросить фильтры."}
+                <td colSpan={visibleColCount} className="p-0">
+                  <EmptyState
+                    testId="products-empty"
+                    title={
+                      filter === "deleted"
+                        ? "Корзина пуста"
+                        : !hasFilters
+                          ? "Товаров пока нет"
+                          : "Ничего не найдено"
+                    }
+                    hint={
+                      filter === "deleted"
+                        ? "Удалённые товары хранятся здесь и восстанавливаются в один клик."
+                        : !hasFilters
+                          ? "Добавьте первый подарок — после публикации он сразу появится на витрине."
+                          : "Попробуйте изменить или сбросить фильтры — подходящие товары могут быть под другими ограничениями."
+                    }
+                  >
+                    {filter !== "deleted" && (
+                      <Link
+                        href="/admin/products/new"
+                        data-testid="empty-add-product"
+                        className="rounded-[var(--radius-btn)] bg-[var(--color-primary)] px-4 py-2 text-sm font-medium text-white hover:bg-[var(--color-primary-hover)]"
+                      >
+                        + Добавить товар
+                      </Link>
+                    )}
+                    {hasFilters && (
+                      <button
+                        type="button"
+                        data-testid="empty-reset-filters"
+                        onClick={resetFilters}
+                        className="rounded-lg border border-[var(--color-border)] px-4 py-2 text-sm text-[var(--color-muted)] transition-colors hover:border-[var(--color-primary)] hover:text-[var(--color-primary)]"
+                      >
+                        Сбросить фильтры
+                      </button>
+                    )}
+                  </EmptyState>
                 </td>
               </tr>
             )}
           </tbody>
         </table>
       </div>
+      )}
 
       {/* ── Пагинация (Task 121): сервер отдаёт страницу за страницей ── */}
       {pages > 1 && (
