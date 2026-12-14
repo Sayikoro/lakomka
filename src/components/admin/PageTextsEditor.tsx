@@ -11,6 +11,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { PAGE_TEXTS, TEXT_PREFIX } from "@/lib/page-texts";
+import { useDirtyGuard } from "./useDirtyGuard";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "/api";
 
@@ -25,6 +26,9 @@ export function PageTextsEditor() {
   /* Изменённые поля — состояние, а не ref: от него зависит рендер
      (бейджи «свой текст», активность кнопки «Сохранить»). */
   const [dirty, setDirty] = useState<Set<string>>(new Set());
+
+  /* Task 168 (п.47): закрытие вкладки с несохранёнными текстами — с подтверждением */
+  useDirtyGuard(dirty.size > 0);
 
   /* Загружаем сохранённые значения (loading уже true с монтирования) */
   useEffect(() => {

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { AdminSettings } from "@/app/admin/settings/page";
 import { DEFAULT_FLAKE_DATA } from "@/lib/snow";
+import { useDirtyGuard } from "./useDirtyGuard";
 
 interface Props {
   initial: AdminSettings;
@@ -123,6 +124,38 @@ export function SettingsForm({ initial }: Props) {
   const [uploadingFlake, setUploadingFlake] = useState(false);
   /* Task 132: загрузка обложки/финала генеративного PDF */
   const [uploadingPdfPage, setUploadingPdfPage] = useState(false);
+
+  /* Task 168 (п.47): защита несохранённых правок. Форма настроек большая
+   * (почта, витрина, снег, метрика) — случайно закрытая вкладка теряла
+   * всё. Baseline — что СЧИТАЕМ сохранённым: при монтировании это initial,
+   * после успешного сохранения — текущее состояние формы (сервер получил
+   * именно его; частично нормализованные на бэкенде значения — trim,
+   * hero_slides — не должны вечно держать флаг «грязно»). Секреты
+   * (smtp_pass/tg_bot_token) при загрузке всегда пустые — сравнение JSON
+   * честное. */
+  const [slidesBaseline, setSlidesBaseline] = useState(() => {
+    try {
+      const parsed = JSON.parse(initial.hero_slides || "[]");
+      return JSON.stringify(
+        (Array.isArray(parsed) ? parsed : [])
+          .map((s: unknown) =>
+            typeof s === "string"
+              ? { url: s }
+              : s && typeof s === "object" && typeof (s as { url?: unknown }).url === "string"
+                ? { url: (s as { url: string }).url }
+                : null,
+          )
+          .filter(Boolean),
+      );
+    } catch {
+      return "[]";
+    }
+  });
+  const [formBaseline, setFormBaseline] = useState(() => JSON.stringify(initial));
+  const dirty =
+    JSON.stringify(form) !== formBaseline ||
+    JSON.stringify(slides) !== slidesBaseline;
+  useDirtyGuard(dirty);
 
   function setField<K extends keyof AdminSettings>(key: K, value: AdminSettings[K]) {
     setForm((f) => ({ ...f, [key]: value }));
@@ -301,7 +334,13 @@ export function SettingsForm({ initial }: Props) {
         return;
       }
       setSavedAt(new Date().toLocaleTimeString());
-      setForm((f) => ({ ...f, smtp_pass: "", tg_bot_token: "" })); // после сохранения очищаем поля секретов
+      const savedForm = { ...form, smtp_pass: "", tg_bot_token: "" };
+      setForm(savedForm); // после сохранения очищаем поля секретов
+      /* Baseline = то, что сервер сейчас хранит (мы отправили именно это) —
+       * иначе trim/hero_slides вечно держали бы флаг «грязно». Стейт, а не
+       * ref: чтение ref в рендере запрещено (react-hooks/refs) */
+      setFormBaseline(JSON.stringify(savedForm));
+      setSlidesBaseline(JSON.stringify(slides.filter((s) => s.url)));
       router.refresh();
     } catch {
       setError("Ошибка сети");

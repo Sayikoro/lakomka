@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useFormDraft } from "./useFormDraft";
+import { useDirtyGuard } from "./useDirtyGuard";
 
 export interface UserFormValues {
   id?: number;
@@ -46,6 +47,14 @@ export function UserForm({ mode, initial }: Props) {
       setDraftRestored(true);
     });
   }, [draft]);
+
+  /* Task 168 (п.47): закрытие вкладки/F5 с несохранёнными правками
+   * требует подтверждения. Dirty = отличаются поля от исходных или
+   * набран пароль (черновик в localStorage — отдельная страховка). */
+  const initialForm = initial ?? { email: "", name: "", role: "viewer" as const };
+  const dirty =
+    password !== "" || JSON.stringify(form) !== JSON.stringify(initialForm);
+  useDirtyGuard(dirty);
 
   function set<K extends keyof UserFormValues>(k: K, v: UserFormValues[K]) {
     setForm((f) => ({ ...f, [k]: v }));

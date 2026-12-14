@@ -15,6 +15,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { formatPrice } from "@/lib/utils";
 import {
   ORDER_STATUSES,
@@ -96,10 +97,65 @@ const EMPTY_FILTERS = {
 
 export default function AdminOrdersPage() {
   const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "/api";
+  const router = useRouter();
 
   const [orders, setOrders] = useState<OrderRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [fetching, setFetching] = useState(false);
+
+  /* Task 168 (п.45): горячие клавиши списка — j вниз, k вверх, Enter открывает
+   * заказ. Работают только когда фокус НЕ в поле ввода (иначе это просто
+   * набор текста). Подсветка активной строки — тем же фоном, что hover. */
+  const [cursor, setCursor] = useState(-1);
+  const ordersList = useMemo(() => orders ?? [], [orders]);
+  const ordersRef = useRef(ordersList);
+  const cursorRef = useRef(cursor);
+  /* ref-зеркала обновляются в эффекте (react-hooks/refs запрещает запись
+   * в теле рендера) — к моменту нажатия клавиши там всегда актуальные данные */
+  useEffect(() => {
+    ordersRef.current = ordersList;
+  }, [ordersList]);
+  useEffect(() => {
+    cursorRef.current = cursor;
+  }, [cursor]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target;
+      const tag = t instanceof HTMLElement ? t.tagName : "";
+      const typing =
+        tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" ||
+        (t instanceof HTMLElement && t.isContentEditable);
+      if (typing) return;
+      const list = ordersRef.current;
+      if (list.length === 0) return;
+      if (e.key === "j" || e.key === "k") {
+        e.preventDefault();
+        setCursor((c) => {
+          const next = e.key === "j" ? Math.max(c, -1) + 1 : Math.max(c, 0) - 1;
+          return Math.max(0, Math.min(list.length - 1, next));
+        });
+        return;
+      }
+      if (e.key === "Enter" && tag !== "BUTTON" && tag !== "A") {
+        const c = cursorRef.current;
+        if (c < 0 || c >= list.length) return;
+        e.preventDefault();
+        router.push(`/admin/orders/view?id=${list[c].id}`);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [router]);
+
+  /* Подскролл к подсвеченной строке (внутри sticky-контейнера таблицы) */
+  useEffect(() => {
+    if (cursor < 0) return;
+    document
+      .querySelector('[data-testid="orders-cursor"]')
+      ?.scrollIntoView({ block: "nearest" });
+  }, [cursor]);
+
 
   /* Фильтры (дебаунс 300 мс — один таймер на всё) */
   const [filters, setFilters] = useState({ ...EMPTY_FILTERS });
@@ -193,6 +249,12 @@ export default function AdminOrdersPage() {
     q.delete("per_page");
     return `${apiUrl}/admin/orders/export?${q.toString()}`;
   }, [apiUrl, query]);
+
+  /* Смена фильтров/страницы — курсор сбрасываем (данные другие). Микротаск:
+   * синхронный setState в эффекте запрещён react-hooks/set-state-in-effect */
+  useEffect(() => {
+    void Promise.resolve().then(() => setCursor(-1));
+  }, [query]);
 
   const setFilter = (key: keyof typeof EMPTY_FILTERS, value: string) => {
     setFilters((f) => ({ ...f, [key]: value }));
@@ -385,10 +447,15 @@ export default function AdminOrdersPage() {
                 </tr>
               </thead>
               <tbody>
-                {orders.map((o) => (
+                {orders.map((o, idx) => (
                   <tr
                     key={o.id}
-                    className="border-b border-[var(--color-border)] transition-colors last:border-none hover:bg-[var(--color-bg-soft)]"
+                    className={`border-b border-[var(--color-border)] transition-colors last:border-none ${
+                      idx === cursor
+                        ? "bg-[var(--color-bg-soft)] shadow-[inset_2px_0_0_var(--color-primary)]"
+                        : "hover:bg-[var(--color-bg-soft)]"
+                    }`}
+                    data-testid={idx === cursor ? "orders-cursor" : undefined}
                   >
                     <td className="p-3">
                       <Link
@@ -423,8 +490,13 @@ export default function AdminOrdersPage() {
 
           {/* ── Телефон/планшет (<lg): карточки ── */}
           <div className={`space-y-3 transition-opacity lg:hidden ${fetching ? "opacity-60" : ""}`}>
-            {orders.map((o) => (
-              <div key={o.id} className="admin-card p-4">
+            {orders.map((o, idx) => (
+              <div
+                key={o.id}
+                className={`admin-card p-4 ${
+                  idx === cursor ? "shadow-[inset_2px_0_0_var(--color-primary)]" : ""
+                }`}
+              >
                 <div className="flex items-center justify-between gap-2">
                   <Link
                     href={`/admin/orders/view?id=${o.id}`}
