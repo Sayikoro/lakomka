@@ -14,6 +14,7 @@
  */
 
 import { useEffect, useState } from "react";
+import { parseStamp } from "@/lib/stamps";
 import { AccountSecurity } from "./AccountSecurity";
 import { LoginAttemptsTab } from "./LoginAttemptsTab";
 import { AdminLogTab } from "./AdminLogTab";
@@ -166,7 +167,8 @@ export function SecurityAdminTab() {
                         </td>
                         <td className="p-2.5 whitespace-nowrap text-xs text-[var(--color-muted)]">
                           {u.last_login_at
-                            ? new Date(u.last_login_at + "Z").toLocaleString("ru-RU", {
+                            ? parseStamp(u.last_login_at).toLocaleString("ru-RU", {
+                                timeZone: "Asia/Vladivostok",
                                 day: "2-digit",
                                 month: "2-digit",
                                 hour: "2-digit",

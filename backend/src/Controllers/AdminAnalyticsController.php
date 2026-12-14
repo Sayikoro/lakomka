@@ -463,7 +463,13 @@ class AdminAnalyticsController
             "SELECT id, sid, ip_hash, ip_mask, user_agent, is_bot, bot_reason, blocked,
                     referrer, landing, screen, views, events, first_seen, last_seen,
                     bot_score, webdriver, mouse_moves, touches, key_downs, no_input,
-                    accept_lang, fp
+                    accept_lang, fp, vid,
+                    /* Task 169: дошёл ли посетитель до заказа — связка
+                       orders.visitor_vid с кукой lk_vid (колонка с миграции
+                       015). Для подсветки строки зелёным в таблице. */
+                    COALESCE((SELECT COUNT(*) FROM orders o
+                              WHERE o.visitor_vid IS NOT NULL AND o.visitor_vid != ''
+                                AND o.visitor_vid = visit_sessions.vid), 0) AS orders
              FROM visit_sessions WHERE " . implode(' AND ', $where) . '
              ORDER BY last_seen DESC LIMIT ' . $limit
         );
@@ -508,7 +514,12 @@ class AdminAnalyticsController
             "SELECT vid, visits, bot_visits, pageviews, first_seen, last_seen,
                     first_referrer, last_referrer,
                     utm_source, utm_medium, utm_campaign, utm_content, utm_term,
-                    user_agent
+                    user_agent,
+                    /* Task 169: заказы этого постоянного посетителя —
+                       подсветка зелёным и карточка. */
+                    COALESCE((SELECT COUNT(*) FROM orders o
+                              WHERE o.visitor_vid IS NOT NULL AND o.visitor_vid != ''
+                                AND o.visitor_vid = visitors.vid), 0) AS orders
              FROM visitors WHERE $whereSql
              ORDER BY last_seen DESC
              LIMIT $perPage OFFSET $offset"
@@ -617,6 +628,29 @@ class AdminAnalyticsController
             $adminLogins = [];
         }
 
+        /* Task 169: заказы этого посетителя — блок «Заказы» в карточке:
+           номер, статус, сумма, дата (хабаровское время), ссылка в админку. */
+        $orders = [];
+        try {
+            $st = $pdo->prepare(
+                'SELECT id, order_number, status, total_kopecks, created_at
+                 FROM orders WHERE visitor_vid = ?
+                 ORDER BY id DESC LIMIT 20'
+            );
+            $st->execute([$vid]);
+            foreach ($st->fetchAll() ?: [] as $r) {
+                $orders[] = [
+                    'id' => (int)$r['id'],
+                    'order_number' => (string)$r['order_number'],
+                    'status' => (string)$r['status'],
+                    'total_kopecks' => (int)$r['total_kopecks'],
+                    'created_at' => (string)$r['created_at'],
+                ];
+            }
+        } catch (Throwable $e) {
+            $orders = [];
+        }
+
         jsonResponse(['data' => [
             'visitor' => $visitor,
             'sessions' => $sessions,
@@ -624,6 +658,7 @@ class AdminAnalyticsController
             'pages' => $pageList,
             'event_types' => $types,
             'admin_logins' => $adminLogins,
+            'orders' => $orders,
             'totals' => ['sessions' => count($sessions), 'events' => count($timeline)],
         ]]);
     }
@@ -783,12 +818,18 @@ class AdminAnalyticsController
         if ($okFrom || $okTo) {
             return [
                 'days' => self::daysParam(),
-                'from' => $okFrom ? $from . 'T00:00:00' : '1970-01-01T00:00:00',
-                'to'   => $okTo   ? $to . 'T23:59:59' : '9999-12-31T23:59:59',
+                /* Task 169: границы произвольного периода — хабаровские сутки
+                   (Asia/Vladivostok). Суффикс обязателен: строки в базе
+                   хранятся с тем же суффиксом +10:00, лексикографическое
+                   сравнение строк одного формата корректно. */
+                'from' => $okFrom ? $from . 'T00:00:00+10:00' : '1970-01-01T00:00:00',
+                'to'   => $okTo   ? $to . 'T23:59:59+10:00' : '9999-12-31T23:59:59',
             ];
         }
 
         $days = self::daysParam();
+        /* date_default_timezone_set('Asia/Vladivostok') в index.php:
+           date('c') даёт строку с +10:00 — тот же формат, что в базе. */
         return [
             'days' => $days,
             'from' => date('c', time() - $days * 86400),

@@ -54,6 +54,7 @@ function fmtBytes(n: number | null | undefined): string {
 function fmtWhen(unix: number | null | undefined): string {
   if (!unix) return "—";
   return new Date(unix * 1000).toLocaleString("ru-RU", {
+    timeZone: "Asia/Vladivostok",
     day: "2-digit",
     month: "2-digit",
     hour: "2-digit",

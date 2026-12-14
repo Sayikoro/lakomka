@@ -17,6 +17,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { formatPrice } from "@/lib/utils";
+import { fmtKhab } from "@/lib/stamps";
 import {
   ORDER_STATUSES,
   ORDER_STATUS_COLORS,
@@ -467,7 +468,8 @@ export default function AdminOrdersPage() {
                       {o.email_sent === 0 && <MailFailedIcon error={o.email_error} />}
                     </td>
                     <td className="p-3 text-[var(--color-muted)]">
-                      {o.created_at}
+                      {/* Task 169: хабаровское время вместо сырой строки БД */}
+                      {fmtKhab(o.created_at)}
                     </td>
                     <td className="p-3">{o.customer_name}</td>
                     <td className="p-3 text-[var(--color-muted)]">
@@ -507,7 +509,7 @@ export default function AdminOrdersPage() {
                   <StatusChip status={o.status} />
                 </div>
                 <p className="mt-1 text-xs text-[var(--color-muted)]">
-                  {o.created_at}
+                  {fmtKhab(o.created_at)}
                   {o.email_sent === 0 && <MailFailedIcon error={o.email_error} />}
                 </p>
                 <p className="mt-2 text-sm text-[var(--color-heading)]">

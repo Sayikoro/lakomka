@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { PasswordModal } from "@/components/admin/PasswordModal";
+import { fmtKhab } from "@/lib/stamps";
 import type { AdminUser } from "@/app/admin/users/page";
 
 interface Props {
@@ -20,13 +21,9 @@ const ROLE_COLORS: Record<string, string> = {
 };
 
 function formatDate(s: string | null): string {
-  if (!s) return "—";
-  // "2026-10-26 12:34:56" → "26.10.2026 12:34"
-  const [d, t] = s.split(" ");
-  if (!d || !t) return s;
-  const [y, m, day] = d.split("-");
-  const [hh, mm] = t.split(":");
-  return `${day}.${m}.${y} ${hh}:${mm}`;
+  /* Task 169: хабаровское время (last_login_at/created_at — штампы БД:
+     наивные UTC от datetime('now') и date('c') после Task 169) */
+  return fmtKhab(s);
 }
 
 export function UsersTable({ initialUsers, currentUserId }: Props) {

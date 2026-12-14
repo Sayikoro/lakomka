@@ -32,6 +32,7 @@ import Link from "next/link";
 import { DualSlider, SORT_OPTIONS, priceLabel, weightLabel } from "@/components/ui/DualSlider";
 import type { SortKey } from "@/components/ui/DualSlider";
 import { SmartImg } from "@/components/ui/SmartImg";
+import { parseStamp } from "@/lib/stamps";
 import { useConfirm } from "@/components/admin/Feedback";
 import { mockCategories } from "@/lib/mock-data";
 import type { AdminProduct } from "@/app/admin/products/page";
@@ -1100,7 +1101,8 @@ export function ProductsTable({ initialProducts, reload }: Props) {
                     )}
                     {isDeletedRow && p.deleted_at && (
                       <span className="ml-2 text-xs text-[var(--color-muted)]">
-                        удалён: {new Date(p.deleted_at).toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}
+                        {/* Task 169: хабаровское время */}
+                        удалён: {parseStamp(p.deleted_at).toLocaleString("ru-RU", { timeZone: "Asia/Vladivostok", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}
                       </span>
                     )}
                     {/* Task 158: метка «скрыт» — сразу видно, что товар не на витрине

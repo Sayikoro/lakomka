@@ -125,13 +125,16 @@ class OrderController
                 $visitorVid = null;
             }
 
-            // Шифруем PII перед сохранением
+            // Шифруем PII перед сохранением.
+            // Task 169: created_at штампуем явно (date('c') — хабаровское время):
+            // дефолт таблицы datetime('now') — UTC-наивная строка, из-за неё
+            // время в админке «съезжало» на таймзону сервера.
             $insertOrder = $pdo->prepare(
                 'INSERT INTO orders
                     (order_number, customer_name, customer_phone, customer_phone_hash,
                      customer_email, delivery_method, address, comment,
-                     total_kopecks, status, visitor_vid)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+                     total_kopecks, status, visitor_vid, created_at)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
             );
             $insertOrder->execute([
                 $orderNumber,
@@ -145,6 +148,7 @@ class OrderController
                 $total,
                 'new',
                 $visitorVid,
+                date('c'),
             ]);
 
             $orderId = (int)$pdo->lastInsertId();
@@ -170,9 +174,9 @@ class OrderController
             }
 
             $pdo->prepare(
-                'INSERT INTO order_status_history (order_id, status, comment)
-                 VALUES (?, ?, ?)'
-            )->execute([$orderId, 'new', 'Заказ создан клиентом']);
+                'INSERT INTO order_status_history (order_id, status, comment, created_at)
+                 VALUES (?, ?, ?, ?)'
+            )->execute([$orderId, 'new', 'Заказ создан клиентом', date('c')]);
 
             $pdo->exec('COMMIT');
 

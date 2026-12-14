@@ -20,6 +20,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useDownloads } from "@/components/admin/downloads/Downloads";
 import { useConfirm } from "@/components/admin/Feedback";
+import { parseStamp } from "@/lib/stamps";
 import { STORAGE_ACCEPT, uploadToStorage } from "@/lib/file-storage";
 
 interface Entry {
@@ -134,6 +135,7 @@ function humanSize(bytes: number): string {
 function humanDate(ts: number): string {
   if (!ts) return "—";
   return new Date(ts * 1000).toLocaleString("ru-RU", {
+    timeZone: "Asia/Vladivostok",
     day: "2-digit",
     month: "2-digit",
     year: "numeric",
@@ -1645,7 +1647,7 @@ export function FilesManager() {
                         </span>
                         <span className="block truncate text-xs text-[var(--color-muted)]" title={`был: ${it.orig}`}>
                           {it.orig ? `был: ${it.orig}` : "путь неизвестен"} · {humanSize(it.size)} ·{" "}
-                          {new Date(it.moved_at).toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}
+                          {parseStamp(it.moved_at).toLocaleString("ru-RU", { timeZone: "Asia/Vladivostok", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}
                         </span>
                       </span>
                       <button

@@ -26,11 +26,13 @@ class GeoIp
         }
 
         try {
+            /* Task 169: checked_at — строка date('c'); граница TTL в том же
+               формате (сравнение с datetime('now') никогда не срабатывало —
+               кеш не протухал). */
             $stmt = $pdo->prepare(
-                "SELECT country FROM ip_geo
-                 WHERE ip = ? AND checked_at > datetime('now', '-" . self::TTL_DAYS . " days')"
+                'SELECT country FROM ip_geo WHERE ip = ? AND checked_at > ?'
             );
-            $stmt->execute([$ip]);
+            $stmt->execute([$ip, date('c', time() - self::TTL_DAYS * 86400)]);
             $cached = $stmt->fetchColumn();
             if ($cached !== false && $cached !== null) {
                 return (string)$cached;

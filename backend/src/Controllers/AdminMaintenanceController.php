@@ -342,9 +342,11 @@ class AdminMaintenanceController
         }
 
         try {
-            $removed['rate_limits'] = $pdo->exec(
-                "DELETE FROM rate_limits WHERE updated_at < datetime('now', '-1 day')"
-            );
+            /* Task 169: rate_limits.updated_at штампуется date('c') (VisitGuard)
+               — граница в том же формате, иначе строки не удалялись никогда. */
+            $st = $pdo->prepare('DELETE FROM rate_limits WHERE updated_at < ?');
+            $st->execute([date('c', time() - 86400)]);
+            $removed['rate_limits'] = $st->rowCount();
         } catch (Throwable $e) {
             $removed['rate_limits'] = 0;
         }
@@ -356,9 +358,10 @@ class AdminMaintenanceController
             $removed['order_rate'] = 0;
         }
         try {
-            $removed['ip_geo'] = $pdo->exec(
-                "DELETE FROM ip_geo WHERE checked_at < datetime('now', '-30 days')"
-            );
+            /* Task 169: ip_geo.checked_at — date('c') (GeoIp) */
+            $st = $pdo->prepare('DELETE FROM ip_geo WHERE checked_at < ?');
+            $st->execute([date('c', time() - 30 * 86400)]);
+            $removed['ip_geo'] = $st->rowCount();
         } catch (Throwable $e) {
             $removed['ip_geo'] = 0;
         }
@@ -379,11 +382,13 @@ class AdminMaintenanceController
         Auth::requireSuperAdmin();
 
         try {
-            $rows = $pdo->query(
-                "SELECT bucket, hits, updated_at FROM rate_limits
-                 WHERE updated_at > datetime('now', '-1 day')
-                 ORDER BY hits DESC LIMIT 100"
-            )->fetchAll();
+            $rows = $pdo->prepare(
+                'SELECT bucket, hits, updated_at FROM rate_limits
+                 WHERE updated_at > ?
+                 ORDER BY hits DESC LIMIT 100'
+            );
+            $rows->execute([date('c', time() - 86400)]);
+            $rows = $rows->fetchAll();
         } catch (Throwable $e) {
             $rows = [];
         }

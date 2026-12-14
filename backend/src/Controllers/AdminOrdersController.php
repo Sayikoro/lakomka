@@ -45,16 +45,19 @@ class AdminOrdersController
         }
 
         // Произвольный период по дате создания: from/to в формате YYYY-MM-DD.
-        // created_at хранится строкой date('c') — лексикографическое сравнение корректно.
+        // Task 169: created_at хранится в хабаровском времени (date('c'),
+        // суффикс +10:00 после миграции 016) — границы периода тоже
+        // хабаровские (T00:00:00+10:00 / T23:59:59+10:00). Лексикографическое
+        // сравнение строк одного формата корректно.
         $from = trim($_GET['from'] ?? '');
         $to   = trim($_GET['to'] ?? '');
         if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $from)) {
             $sql .= ' AND created_at >= ?';
-            $params[] = $from . 'T00:00:00';
+            $params[] = $from . 'T00:00:00+10:00';
         }
         if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $to)) {
             $sql .= ' AND created_at <= ?';
-            $params[] = $to . 'T23:59:59';
+            $params[] = $to . 'T23:59:59+10:00';
         }
 
         return $sql;
@@ -338,9 +341,9 @@ class AdminOrdersController
                 ->execute([$status, $id]);
 
             $pdo->prepare(
-                'INSERT INTO order_status_history (order_id, status, comment)
-                 VALUES (?, ?, ?)'
-            )->execute([$id, $status, $comment !== '' ? $comment : null]);
+                'INSERT INTO order_status_history (order_id, status, comment, created_at)
+                 VALUES (?, ?, ?, ?)'
+            )->execute([$id, $status, $comment !== '' ? $comment : null, date('c')]);
 
             $pdo->exec('COMMIT');
 

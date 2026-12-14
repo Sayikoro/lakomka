@@ -109,7 +109,7 @@ function fmtDate(v?: string | null): string {
   if (!v) return "—";
   const d = new Date(v);
   if (isNaN(d.getTime())) return v;
-  return d.toLocaleString("ru-RU", { dateStyle: "medium", timeStyle: "short" });
+  return d.toLocaleString("ru-RU", { timeZone: "Asia/Vladivostok", dateStyle: "medium", timeStyle: "short" });
 }
 
 function humanSize(bytes: number): string {

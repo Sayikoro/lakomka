@@ -10,6 +10,7 @@ import { Suspense, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { formatPrice } from "@/lib/utils";
+import { fmtKhab } from "@/lib/stamps";
 import { DELIVERY_LABELS, ORDER_STATUS_LABELS } from "@/lib/order-status";
 import { StatusChanger } from "@/components/admin/StatusChanger";
 import { ResendEmailButton } from "@/components/admin/ResendEmailButton";
@@ -153,7 +154,8 @@ function OrderViewInner() {
             Заказ {order.order_number}
           </h1>
           <p className="mt-1 text-sm text-[var(--color-muted)]">
-            Создан: {order.created_at}
+            {/* Task 169: хабаровское время вместо сырой строки БД */}
+            Создан: {fmtKhab(order.created_at)}
           </p>
         </div>
         <div className="text-right">
@@ -321,7 +323,7 @@ function OrderViewInner() {
                     <p className="font-medium text-[var(--color-heading)]">
                       {ORDER_STATUS_LABELS[h.status] ?? h.status}
                     </p>
-                    <p className="text-xs text-[var(--color-muted)]">{h.created_at}</p>
+                    <p className="text-xs text-[var(--color-muted)]">{fmtKhab(h.created_at)}</p>
                     {h.comment && (
                       <p className="mt-1 text-[var(--color-body)]">{h.comment}</p>
                     )}

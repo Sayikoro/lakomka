@@ -36,10 +36,13 @@ class AdminDashboardController
             $from = date('Y-m-d', strtotime($to) - ($days - 1) * 86400);
         }
 
-        $fromISO = $from . 'T00:00:00';
-        $toISO   = $to . 'T23:59:59';
+        $fromISO = $from . 'T00:00:00+10:00';
+        $toISO   = $to . 'T23:59:59+10:00';
 
-        /* Заказы по дням: количество и деньги */
+        /* Заказы по дням: количество и деньги.
+           Task 169: created_at хранится в хабаровском времени (date('c'),
+           миграция 016 перевела старые строки) — substr(1,10) даёт
+           хабаровский день. */
         $o = $pdo->prepare(
             "SELECT substr(created_at, 1, 10) d, COUNT(*) n, COALESCE(SUM(total_kopecks), 0) s
              FROM orders WHERE created_at >= ? AND created_at <= ? GROUP BY d"
@@ -151,7 +154,9 @@ class AdminDashboardController
 
         /* Task 163 (п.20): аномалии трафика.
            Сегодня (с полуночи) против среднего дня прошлой недели. */
-        $todayStart = date('Y-m-d') . 'T00:00:00';
+        /* Task 169: «сегодня» — хабаровская полночь (date_default_timezone_set
+           Asia/Vladivostok), в том же формате +10:00, что и строки в базе. */
+        $todayStart = date('c', strtotime('today'));
         $weekStart = date('c', strtotime('-7 days', strtotime('today') - 7 * 86400));
         $weekEnd = date('c', strtotime('today') - 1); // до начала сегодня
 
@@ -179,12 +184,13 @@ class AdminDashboardController
 
         $botShare = $sessionsToday > 0 ? (int)round($botsToday * 100 / $sessionsToday) : 0;
 
-        /* Давление rate-limit: сколько bucket'ов обновлялось за последний час */
+        /* Давление rate-limit: сколько bucket'ов обновлялось за последний час.
+           Task 169: updated_at — строка date('c'), граница в том же формате. */
         $rlHits = 0;
         try {
-            $rlHits = (int)$pdo->query(
-                "SELECT COUNT(*) FROM rate_limits WHERE updated_at > datetime('now', '-1 hour')"
-            )->fetchColumn();
+            $st = $pdo->prepare('SELECT COUNT(*) FROM rate_limits WHERE updated_at > ?');
+            $st->execute([date('c', time() - 3600)]);
+            $rlHits = (int)$st->fetchColumn();
         } catch (Throwable $e) {
             $rlHits = 0;
         }
@@ -192,9 +198,11 @@ class AdminDashboardController
         /* Неудачные входы за сутки — всплеск может значить перебор пароля */
         $loginsFailed = 0;
         try {
-            $loginsFailed = (int)$pdo->query(
-                "SELECT COUNT(*) FROM login_attempts WHERE success = 0 AND created_at > datetime('now', '-1 day')"
-            )->fetchColumn();
+            $st = $pdo->prepare(
+                'SELECT COUNT(*) FROM login_attempts WHERE success = 0 AND created_at > ?'
+            );
+            $st->execute([date('c', time() - 86400)]);
+            $loginsFailed = (int)$st->fetchColumn();
         } catch (Throwable $e) {
             $loginsFailed = 0;
         }
@@ -323,14 +331,18 @@ class AdminDashboardController
         }
 
         $loginsFailed = $q(
-            "SELECT COUNT(*) FROM login_attempts WHERE success = 0 AND created_at > datetime('now', '-1 day')"
+            'SELECT COUNT(*) FROM login_attempts WHERE success = 0 AND created_at > ' .
+            $pdo->quote(date('c', time() - 86400))
         );
         if ($loginsFailed > 0) {
             $items[] = ['key' => 'logins_failed', 'count' => $loginsFailed,
                 'label' => 'неудачных попыток входа за сутки', 'href' => '/admin/users?tab=logins', 'severity' => 'warn'];
         }
 
-        $bots = $q("SELECT COUNT(*) FROM bot_hits WHERE last_seen > datetime('now', '-1 day')");
+        $bots = $q(
+            'SELECT COUNT(*) FROM bot_hits WHERE last_seen > ' .
+            $pdo->quote(date('c', time() - 86400))
+        );
         if ($bots > 0) {
             $items[] = ['key' => 'bots_24h', 'count' => $bots,
                 'label' => 'обращений ботов за сутки', 'href' => '/admin/analytics', 'severity' => 'info'];

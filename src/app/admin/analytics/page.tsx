@@ -20,6 +20,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { useConfirm, useToast } from "@/components/admin/Feedback";
 import { DailyChart, type DayRow } from "@/components/admin/DailyChart";
+import { parseStamp } from "@/lib/stamps";
+import { ORDER_STATUS_LABELS } from "@/lib/order-status";
 
 interface Period {
   sessions: number;
@@ -85,6 +87,8 @@ interface VisitorRow {
   utm_content: string;
   utm_term: string;
   user_agent: string;
+  /* Task 169: сколько заказов сделал этот посетитель (orders.visitor_vid) */
+  orders: number;
 }
 interface VisitorsSummary {
   total: number;
@@ -108,6 +112,9 @@ interface SessionRow {
   events: number;
   first_seen: string;
   last_seen: string;
+  /* Task 169: кука постоянного посетителя и его заказы (подсветка) */
+  vid: string;
+  orders: number;
   /* Task 134: отпечаток и ввод */
   bot_score: number;
   webdriver: number;
@@ -157,6 +164,8 @@ interface VisitorDetail {
   event_types: Record<string, number>;
   /* Task 163: входы в админку с этой куки lk_vid (кука входившего) */
   admin_logins: { ip: string; email: string; browser: string; os: string; device: string; country: string; created_at: string }[];
+  /* Task 169: заказы этого посетителя (связка orders.visitor_vid) */
+  orders: { id: number; order_number: string; status: string; total_kopecks: number; created_at: string }[];
   totals: { sessions: number; events: number };
 }
 
@@ -212,9 +221,13 @@ const CONTACT_LABELS: Record<string, string> = {
 };
 
 function fmtTime(iso: string): string {
-  const d = new Date(iso);
+  /* Task 169: штампы из базы — хабаровские (date('c')/миграция 016);
+     наивные старые строки считает UTC. Всегда показываем по Хабаровску,
+     независимо от таймзоны браузера. */
+  const d = parseStamp(iso);
   if (Number.isNaN(d.getTime())) return iso;
   return d.toLocaleString("ru-RU", {
+    timeZone: "Asia/Vladivostok",
     day: "2-digit",
     month: "2-digit",
     hour: "2-digit",
@@ -467,6 +480,20 @@ export default function AdminAnalyticsPage() {
     void Promise.resolve().then(() => loadVisitors());
   }, [loadVisitors]);
 
+  /* Task 169: автообновление таблиц каждые 30 секунд — раньше данные
+     грузились один раз при открытии страницы, и вкладка «застывала».
+     Пауза, когда вкладка не видна или открыт таймлайн/карточка
+     (чтобы не дёргать данные во время чтения). */
+  useEffect(() => {
+    const t = setInterval(() => {
+      if (document.visibilityState !== "visible") return;
+      if (timelineSession || visitorCard) return;
+      void load();
+      void loadVisitors();
+    }, 30_000);
+    return () => clearInterval(t);
+  }, [load, loadVisitors, timelineSession, visitorCard]);
+
   /* Роль — для кнопки очистки */
   useEffect(() => {
     (async () => {
@@ -702,8 +729,13 @@ export default function AdminAnalyticsPage() {
           </div>
           <button
             type="button"
-            onClick={() => void load()}
+            onClick={() => {
+              void load();
+              void loadVisitors();
+            }}
+            data-testid="analytics-refresh"
             className="rounded-[10px] border border-[var(--color-border)] bg-[var(--color-card)] px-3 py-1.5 text-sm text-[var(--color-body)] hover:bg-[var(--color-bg-soft)]"
+            title="Обновить все таблицы (сводка, визиты, посетители, боты)"
           >
             ⟳ Обновить
           </button>
@@ -1165,7 +1197,14 @@ export default function AdminAnalyticsPage() {
               </thead>
               <tbody>
                 {sessions.map((s) => (
-                  <tr key={s.id} className="border-b border-[var(--color-border)] last:border-0">
+                  <tr
+                    key={s.id}
+                    data-testid="analytics-session-row"
+                    className={`border-b border-[var(--color-border)] last:border-0 ${
+                      /* Task 169: дошёл до заказа — подсвечиваем зелёным */
+                      (s.orders ?? 0) > 0 ? "bg-[var(--color-order-soft)]" : ""
+                    }`}
+                  >
                     <td className="whitespace-nowrap px-4 py-2 text-[13px]">{fmtTime(s.last_seen)}</td>
                     <td className="whitespace-nowrap px-4 py-2 font-mono text-[13px]">{s.ip_mask || "—"}</td>
                     <td className="max-w-[220px] truncate px-4 py-2 text-[13px] text-[var(--color-muted)]" title={s.user_agent}>
@@ -1203,6 +1242,15 @@ export default function AdminAnalyticsPage() {
                       ) : (
                         <span className="rounded-full bg-green-100 px-2 py-0.5 text-xs font-medium text-green-800">
                           Человек
+                        </span>
+                      )}{" "}
+                      {(s.orders ?? 0) > 0 && (
+                        <span
+                          data-testid="analytics-order-badge"
+                          className="whitespace-nowrap rounded-full bg-green-600 px-2 py-0.5 text-xs font-medium text-white"
+                          title="С этой сессии оформлен заказ (кука lk_vid совпала с заказом)"
+                        >
+                          Заказ: {s.orders}
                         </span>
                       )}
                     </td>
@@ -1289,6 +1337,8 @@ export default function AdminAnalyticsPage() {
                   <th className="px-4 py-2 text-right font-medium">Визиты</th>
                   <th className="px-4 py-2 text-right font-medium">Из них ботов</th>
                   <th className="px-4 py-2 text-right font-medium">Страниц</th>
+                  {/* Task 169: заказы посетителя — зелёная подсветка дошедших */}
+                  <th className="px-4 py-2 text-right font-medium">Заказы</th>
                   <th className="px-4 py-2 font-medium">Первый / последний заход</th>
                   <th className="px-4 py-2 font-medium">Источник</th>
                   <th className="px-4 py-2 font-medium">UTM</th>
@@ -1299,6 +1349,7 @@ export default function AdminAnalyticsPage() {
               <tbody className="divide-y divide-[var(--color-border)]">
                 {visitorRows.map((v) => {
                   const isBot = v.bot_visits >= v.visits;
+                  const hasOrder = (v.orders ?? 0) > 0;
                   return (
                     <tr
                       key={v.vid}
@@ -1306,7 +1357,12 @@ export default function AdminAnalyticsPage() {
                       onClick={() => void openVisitorCard(v)}
                       title="Открыть карточку посетителя"
                       className={`cursor-pointer transition-colors hover:bg-[var(--color-bg-soft)] ${
-                        isBot ? "bg-red-50/40" : ""
+                        /* Task 169: дошёл до заказа — зелёная строка */
+                        hasOrder
+                          ? "bg-[var(--color-order-soft)]"
+                          : isBot
+                            ? "bg-red-50/40"
+                            : ""
                       }`}
                     >
                       <td className="px-4 py-2 font-mono text-xs" title={v.vid}>
@@ -1323,6 +1379,20 @@ export default function AdminAnalyticsPage() {
                         )}
                       </td>
                       <td className="px-4 py-2 text-right">{fmtNum(v.pageviews)}</td>
+                      {/* Task 169: заказы этого посетителя */}
+                      <td className="px-4 py-2 text-right">
+                        {hasOrder ? (
+                          <span
+                            data-testid="analytics-visitor-orders-badge"
+                            className="rounded-full bg-green-600 px-2 py-0.5 text-xs font-medium text-white"
+                            title="Посетитель оформлял заказ — кука lk_vid совпала с заказом"
+                          >
+                            Заказ: {v.orders}
+                          </span>
+                        ) : (
+                          <span className="text-[var(--color-muted)]">—</span>
+                        )}
+                      </td>
                       <td className="px-4 py-2 text-xs text-[var(--color-muted)]">
                         {fmtTime(v.first_seen)} · {fmtTime(v.last_seen)}
                       </td>
@@ -1490,6 +1560,15 @@ export default function AdminAnalyticsPage() {
               <div>
                 <h3 className="text-[15px] font-semibold text-[var(--color-heading)]">
                   Визит · {timelineSession.ip_mask || "IP скрыт"}
+                  {(timelineSession.orders ?? 0) > 0 && (
+                    <span
+                      data-testid="analytics-timeline-order-badge"
+                      className="ml-2 rounded-full bg-green-600 px-2 py-0.5 align-middle text-xs font-medium text-white"
+                      title="Из этого визита оформлен заказ"
+                    >
+                      Заказ: {timelineSession.orders}
+                    </span>
+                  )}
                 </h3>
                 <p className="mt-0.5 text-xs text-[var(--color-muted)]">
                   {fmtTime(timelineSession.first_seen)} → {fmtTime(timelineSession.last_seen)} ·
@@ -1589,6 +1668,15 @@ export default function AdminAnalyticsPage() {
                       Человек
                     </span>
                   )}
+                  {(visitorCard.orders ?? 0) > 0 && (
+                    <span
+                      data-testid="visitor-card-orders-badge"
+                      className="rounded-full bg-green-600 px-2 py-0.5 font-medium text-white"
+                      title="Кука lk_vid совпала с заказами на витрине"
+                    >
+                      заказов: {visitorCard.orders}
+                    </span>
+                  )}
                   {visitorCard.bot_visits > 0 && visitorCard.bot_visits < visitorCard.visits && (
                     <span className="rounded-full bg-amber-100 px-2 py-0.5 text-amber-800">
                       визитов ботом: {fmtNum(visitorCard.bot_visits)}
@@ -1623,6 +1711,43 @@ export default function AdminAnalyticsPage() {
 
             {visitorDetail && (
               <div className="space-y-4">
+                {/* Task 169: заказы этого посетителя — дошёл до заказа */}
+                {(visitorDetail.orders?.length ?? 0) > 0 && (
+                  <section
+                    className="rounded-[10px] border border-[var(--color-order-border)] bg-[var(--color-order-soft)] p-3"
+                    data-testid="visitor-orders"
+                  >
+                    <h4 className="text-[13px] font-semibold text-[var(--color-heading)]">
+                      Заказы этого посетителя
+                    </h4>
+                    <ul className="mt-2 space-y-1.5 text-[13px]">
+                      {visitorDetail.orders.map((o) => (
+                        <li key={o.id} className="flex flex-wrap items-center gap-x-2">
+                          <a
+                            href={`/admin/orders/view?id=${o.id}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="font-medium text-[var(--color-primary)] hover:underline"
+                          >
+                            {o.order_number}
+                          </a>
+                          <span className="rounded-full bg-[var(--color-bg-soft)] px-2 py-0.5 text-[11px] text-[var(--color-body)]">
+                            {ORDER_STATUS_LABELS[o.status] ?? o.status}
+                          </span>
+                          <span className="text-[var(--color-body)]">
+                            {fmtPrice(o.total_kopecks)}
+                          </span>
+                          <span className="text-[11px] text-[var(--color-muted)]">
+                            {fmtTime(o.created_at)}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                    <p className="mt-1.5 text-[11px] text-[var(--color-muted)]">
+                      Связка по куке lk_vid (последние 20 заказов)
+                    </p>
+                  </section>
+                )}
                 {/* Task 163: бейдж «заходил в админку» — кука lk_vid совпала
                     с журналом входов (связка владельца с витринным браузером) */}
                 {(visitorDetail.admin_logins?.length ?? 0) > 0 && (

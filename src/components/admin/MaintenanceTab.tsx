@@ -247,7 +247,7 @@ export function MaintenanceTab() {
                     <td className="p-2 font-mono text-xs">{b.name}</td>
                     <td className="p-2 text-xs">
                       {b.created_at
-                        ? new Date(b.created_at * 1000).toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })
+                        ? new Date(b.created_at * 1000).toLocaleString("ru-RU", { timeZone: "Asia/Vladivostok", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })
                         : "—"}
                     </td>
                     <td className="p-2 text-xs">{fmtBytes(b.size_bytes)}</td>

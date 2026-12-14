@@ -2,6 +2,11 @@
 
 declare(strict_types=1);
 
+/* Task 169: всё «время магазина» считаем по Хабаровску (Asia/Vladivostok,
+   UTC+10, без перехода на летнее) — заказы, визиты, журналы, границы
+   «Сегодня» и произвольных периодов. date('c') теперь ставит строку
+   с суффиксом +10:00, strtotime('today') — хабаровскую полночь. */
+date_default_timezone_set('Asia/Vladivostok');
 
 // Не даём PHP печатать HTML-ошибки в JSON-ответ
 ini_set('display_errors', '0');
@@ -90,6 +95,9 @@ $method = $_SERVER['REQUEST_METHOD'];
 function jsonResponse(mixed $data, int $status = 200): void
 {
     http_response_code($status);
+    /* Task 169: API-ответы никогда не кэшируются (ни браузером, ни
+       промежуточными кэшами хостинга) — таблицы админки всегда живые. */
+    header('Cache-Control: no-store, max-age=0');
     echo json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     exit;
 }

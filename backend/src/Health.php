@@ -40,12 +40,17 @@ class Health
         $loginsTotal = 0;
         $loginsFailed = 0;
         try {
-            $loginsTotal = (int)$pdo->query(
-                "SELECT COUNT(*) FROM login_attempts WHERE created_at > datetime('now', '-1 day')"
-            )->fetchColumn();
-            $loginsFailed = (int)$pdo->query(
-                "SELECT COUNT(*) FROM login_attempts WHERE success = 0 AND created_at > datetime('now', '-1 day')"
-            )->fetchColumn();
+            /* Task 169: created_at — строка date('c'), граница в том же формате */
+            $st = $pdo->prepare(
+                'SELECT COUNT(*) FROM login_attempts WHERE created_at > ?'
+            );
+            $st->execute([date('c', time() - 86400)]);
+            $loginsTotal = (int)$st->fetchColumn();
+            $st = $pdo->prepare(
+                'SELECT COUNT(*) FROM login_attempts WHERE success = 0 AND created_at > ?'
+            );
+            $st->execute([date('c', time() - 86400)]);
+            $loginsFailed = (int)$st->fetchColumn();
         } catch (Throwable $e) {
             /* таблицы может не быть на совсем старых базах */
         }

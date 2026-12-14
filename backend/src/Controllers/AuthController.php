@@ -33,11 +33,11 @@ class AuthController
             if (VisitGuard::isBlocked($pdo, VisitGuard::ipHash($ip))) {
                 try {
                     $pdo->prepare(
-                        'INSERT INTO login_attempts (ip, email, success, ua, browser, os, device, country, vid)
-                         VALUES (?, ?, 0, ?, ?, ?, ?, ?, ?)'
+                        'INSERT INTO login_attempts (ip, email, success, ua, browser, os, device, country, vid, created_at)
+                         VALUES (?, ?, 0, ?, ?, ?, ?, ?, ?, ?)'
                     )->execute([
                         $ip, $email, self::ua(), ...(self::uaParts(self::ua())),
-                        self::geo($pdo, $ip), self::vidCookie(),
+                        self::geo($pdo, $ip), self::vidCookie(), date('c'),
                     ]);
                 } catch (Throwable $ignored) { }
                 jsonResponse(['error' => 'Доступ с этого адреса заблокирован'], 403);
@@ -117,9 +117,11 @@ class AuthController
             );
         } catch (Throwable $e) { }
 
-        // Очищаем старые записи (старше суток) — чтобы таблица не росла
+        // Очищаем старые записи (старше суток) — чтобы таблица не росла.
+        // Task 169: created_at — строка date('c') (+10:00), граница — тоже.
         try {
-            $pdo->exec("DELETE FROM login_attempts WHERE created_at < datetime('now', '-1 day')");
+            $pdo->prepare('DELETE FROM login_attempts WHERE created_at < ?')
+                ->execute([date('c', time() - 86400)]);
         } catch (Throwable $e) { }
 
         // Secure-флаг только на HTTPS (иначе на http-хостинге кука просто
@@ -371,22 +373,23 @@ class AuthController
 
     private static function isRateLimited(PDO $pdo, string $ip, string $email): bool
     {
-        $window = '-' . self::WINDOW_MINUTES . ' minutes';
+        // Task 169: границы окна — в том же формате, что created_at (date('c')).
+        $windowCutoff = date('c', time() - self::WINDOW_MINUTES * 60);
 
         // По IP
         $stmt = $pdo->prepare(
-            "SELECT COUNT(*) FROM login_attempts
-             WHERE ip = ? AND success = 0 AND created_at > datetime('now', ?)"
+            'SELECT COUNT(*) FROM login_attempts
+             WHERE ip = ? AND success = 0 AND created_at > ?'
         );
-        $stmt->execute([$ip, $window]);
+        $stmt->execute([$ip, $windowCutoff]);
         if ((int)$stmt->fetchColumn() >= self::MAX_ATTEMPTS) return true;
 
         // По email
         $stmt = $pdo->prepare(
-            "SELECT COUNT(*) FROM login_attempts
-             WHERE email = ? AND success = 0 AND created_at > datetime('now', ?)"
+            'SELECT COUNT(*) FROM login_attempts
+             WHERE email = ? AND success = 0 AND created_at > ?'
         );
-        $stmt->execute([$email, $window]);
+        $stmt->execute([$email, $windowCutoff]);
         if ((int)$stmt->fetchColumn() >= self::MAX_ATTEMPTS) return true;
 
         return false;
@@ -434,12 +437,12 @@ class AuthController
             $ua = self::ua();
             $parts = self::uaParts($ua);
             $pdo->prepare(
-                'INSERT INTO login_attempts (ip, email, success, ua, browser, os, device, country, vid)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
+                'INSERT INTO login_attempts (ip, email, success, ua, browser, os, device, country, vid, created_at)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
             )->execute([
                 $ip, $email, $ok, $ua,
                 $parts['browser'], $parts['os'], $parts['device'],
-                self::geo($pdo, $ip), self::vidCookie(),
+                self::geo($pdo, $ip), self::vidCookie(), date('c'),
             ]);
             // user_id здесь не нужен: email уже идентифицирует попытку
             unset($userId);
@@ -461,10 +464,10 @@ class AuthController
                 return;
             }
             $stmt = $pdo->prepare(
-                "SELECT COUNT(*) FROM login_attempts
-                 WHERE ip = ? AND success = 0 AND created_at > datetime('now', '-15 minutes')"
+                'SELECT COUNT(*) FROM login_attempts
+                 WHERE ip = ? AND success = 0 AND created_at > ?'
             );
-            $stmt->execute([$ip]);
+            $stmt->execute([$ip, date('c', time() - 900)]);
             if ((int)$stmt->fetchColumn() < self::AUTO_BLOCK_THRESHOLD) {
                 return;
             }

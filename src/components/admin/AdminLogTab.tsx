@@ -5,6 +5,7 @@
  * статусы заказов). Супер-админ смотрит его в Настройках. */
 
 import { useCallback, useEffect, useState } from "react";
+import { parseStamp } from "@/lib/stamps";
 
 interface LogItem {
   id: number;
@@ -156,7 +157,9 @@ export function AdminLogTab() {
               {items.map((it) => (
                 <tr key={it.id} className="border-b border-[var(--color-border)] last:border-none">
                   <td className="p-2.5 whitespace-nowrap text-xs text-[var(--color-muted)]">
-                    {new Date(it.created_at + "Z").toLocaleString("ru-RU", {
+                    {/* Task 169: хабаровское время (было «+Z») */}
+                    {parseStamp(it.created_at).toLocaleString("ru-RU", {
+                      timeZone: "Asia/Vladivostok",
                       day: "2-digit",
                       month: "2-digit",
                       hour: "2-digit",
