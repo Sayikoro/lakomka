@@ -9,9 +9,17 @@
    - популярные подарки (просмотры карточек, «в корзину», обложка, цена);
    - страницы витрины (просмотры, средний доскролл, среднее время);
    - источники заходов (referrer по доменам);
-   - посетители: сессии с фильтром все/люди/боты/заблокированные,
-     таймлайн визита, блокировка/разблокировка IP;
+   - посетители: сессии с фильтром все/люди/заказы/боты/заблокированные,
+     заказы отдельной графой (Task 170), таймлайн визита («Визит») без
+     обрезки длинных цепочек кликов («Показать ещё», Task 170),
+     блокировка/разблокировка IP;
+   - постоянные посетители с карточкой всего поведения (Task 162);
    - боты и краулеры на публичных API.
+
+   Task 170: ВСЕ таблицы аналитики — с серверной пагинацией и выбором
+   количества строк 20/50/100 (сессии — раньше жёсткий лимит 60, боты —
+   60, таймлайн — 300, постоянные посетители листались только по 20),
+   чтобы ранние визиты и клики были видны всегда.
 
    Данные: GET /api/admin/analytics/* (просмотр — все роли),
    блокировка/разблокировка — редактор+, очистка — супер-админ.
@@ -349,6 +357,85 @@ function uniqOf(values: (string | null | undefined)[]): string[] {
   return Array.from(new Set(values.map((v) => (v ?? "").trim()).filter((v) => v !== "")));
 }
 
+/**
+ * Task 170: футер серверной пагинации таблицы — «Показано X–Y из Z»,
+ * выбор количества строк (20/50/100) и переключение страниц.
+ * total <= 0 не рендерим — таблица пуста, футер не нужен.
+ */
+function TablePager({
+  page,
+  pages,
+  total,
+  perPage,
+  prevTestid,
+  nextTestid,
+  sizeTestid,
+  wrapTestid,
+  onPage,
+  onPerPage,
+}: {
+  page: number;
+  pages: number;
+  total: number;
+  perPage: number;
+  prevTestid: string;
+  nextTestid: string;
+  sizeTestid: string;
+  wrapTestid: string;
+  onPage: (p: number) => void;
+  onPerPage: (n: number) => void;
+}) {
+  if (total <= 0) return null;
+  const from = (page - 1) * perPage + 1;
+  const to = Math.min(page * perPage, total);
+  return (
+    <div
+      data-testid={wrapTestid}
+      className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--color-border)] px-4 py-3"
+    >
+      <span className="text-xs text-[var(--color-muted)]">
+        Показано {fmtNum(from)}–{fmtNum(to)} из {fmtNum(total)}
+      </span>
+      <div className="flex flex-wrap items-center gap-2">
+        <select
+          aria-label="Строк на странице"
+          data-testid={sizeTestid}
+          value={perPage}
+          onChange={(e) => onPerPage(Number(e.target.value))}
+          className="rounded-lg border border-[var(--color-border)] bg-[var(--color-card)] px-2 py-1 text-xs text-[var(--color-body)]"
+        >
+          {[20, 50, 100].map((n) => (
+            <option key={n} value={n}>
+              {n} строк
+            </option>
+          ))}
+        </select>
+        <button
+          type="button"
+          data-testid={prevTestid}
+          disabled={page <= 1}
+          onClick={() => onPage(Math.max(1, page - 1))}
+          className="rounded-lg border border-[var(--color-border)] px-3 py-1 text-xs disabled:opacity-40"
+        >
+          ‹ Назад
+        </button>
+        <span className="text-xs text-[var(--color-muted)]">
+          стр. {fmtNum(page)} из {fmtNum(pages)}
+        </span>
+        <button
+          type="button"
+          data-testid={nextTestid}
+          disabled={page >= pages}
+          onClick={() => onPage(Math.min(pages, page + 1))}
+          className="rounded-lg border border-[var(--color-border)] px-3 py-1 text-xs disabled:opacity-40"
+        >
+          Вперёд ›
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export default function AdminAnalyticsPage() {
   const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "/api";
   const { confirm } = useConfirm();
@@ -363,23 +450,43 @@ export default function AdminAnalyticsPage() {
   const [sessions, setSessions] = useState<SessionRow[]>([]);
   const [bots, setBots] = useState<BotRow[]>([]);
   const [blocks, setBlocks] = useState<BlockRow[]>([]);
-  const [sessionFilter, setSessionFilter] = useState<"all" | "human" | "bot" | "blocked">("all");
+  const [sessionFilter, setSessionFilter] = useState<
+    "all" | "human" | "bot" | "blocked" | "order"
+  >("all");
+  /* Task 170: серверная пагинация «Посетителей» (сессий) — раньше список
+     жёстко резался 60 строками и ранние визиты посмотреть было нельзя. */
+  const [sessionPage, setSessionPage] = useState(1);
+  const [sessionPerPage, setSessionPerPage] = useState(20);
+  const [sessionTotal, setSessionTotal] = useState(0);
+  const [sessionPages, setSessionPages] = useState(1);
+  /* Task 170: пагинация ботов с выбором количества строк 20/50/100 */
+  const [botsPage, setBotsPage] = useState(1);
+  const [botsPerPage, setBotsPerPage] = useState(20);
+  const [botsTotal, setBotsTotal] = useState(0);
+  const [botsPages, setBotsPages] = useState(1);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [isSuper, setIsSuper] = useState(false);
 
   /* Task 162: постоянные посетители (кука lk_vid) */
   const [visitorRows, setVisitorRows] = useState<VisitorRow[]>([]);
-  const [visitorFilter, setVisitorFilter] = useState<"all" | "human" | "bot">("all");
+  const [visitorFilter, setVisitorFilter] = useState<
+    "all" | "human" | "bot" | "order"
+  >("all");
   const [visitorPage, setVisitorPage] = useState(1);
   const [visitorPages, setVisitorPages] = useState(1);
   const [visitorTotal, setVisitorTotal] = useState(0);
+  /* Task 170: размер страницы постоянных посетителей — выбор 20/50/100 */
+  const [visitorPerPage, setVisitorPerPage] = useState(20);
   const [visitorsLoading, setVisitorsLoading] = useState(true);
 
   /* Таймлайн визита */
   const [timelineSession, setTimelineSession] = useState<SessionRow | null>(null);
   const [timeline, setTimeline] = useState<TimelineEvent[] | null>(null);
   const [timelineLoading, setTimelineLoading] = useState(false);
+  /* Task 170: всего событий в визите и догрузка следующих страниц */
+  const [timelineTotal, setTimelineTotal] = useState(0);
+  const [timelineLoadingMore, setTimelineLoadingMore] = useState(false);
 
   /* Task 162: карточка посетителя — клик по строке «Постоянные посетители» */
   const [visitorCard, setVisitorCard] = useState<VisitorRow | null>(null);
@@ -409,14 +516,20 @@ export default function AdminAnalyticsPage() {
           credentials: "include",
           cache: "no-store",
         }),
-        fetch(`${apiUrl}/admin/analytics/sessions?${periodQS}&bot=${sessionFilter}&limit=60`, {
-          credentials: "include",
-          cache: "no-store",
-        }),
-        fetch(`${apiUrl}/admin/analytics/bots?${periodQS}`, {
-          credentials: "include",
-          cache: "no-store",
-        }),
+        fetch(
+          `${apiUrl}/admin/analytics/sessions?${periodQS}&bot=${sessionFilter}&page=${sessionPage}&per_page=${sessionPerPage}`,
+          {
+            credentials: "include",
+            cache: "no-store",
+          },
+        ),
+        fetch(
+          `${apiUrl}/admin/analytics/bots?${periodQS}&page=${botsPage}&per_page=${botsPerPage}`,
+          {
+            credentials: "include",
+            cache: "no-store",
+          },
+        ),
         fetch(`${apiUrl}/admin/analytics/blocks`, {
           credentials: "include",
           cache: "no-store",
@@ -432,8 +545,21 @@ export default function AdminAnalyticsPage() {
       }
       const sJson = await sRes.json();
       setSummary(sJson.data as Summary);
-      if (sesRes.ok) setSessions(((await sesRes.json()).data?.items ?? []) as SessionRow[]);
-      if (bRes.ok) setBots(((await bRes.json()).data?.items ?? []) as BotRow[]);
+      /* Task 170: пагинация — items + метаданные страницы */
+      if (sesRes.ok) {
+        const d = (await sesRes.json()).data;
+        setSessions((d?.items ?? []) as SessionRow[]);
+        setSessionPage(Number(d?.page ?? 1));
+        setSessionPages(Number(d?.pages ?? 1));
+        setSessionTotal(Number(d?.total ?? 0));
+      }
+      if (bRes.ok) {
+        const d = (await bRes.json()).data;
+        setBots((d?.items ?? []) as BotRow[]);
+        setBotsPage(Number(d?.page ?? 1));
+        setBotsPages(Number(d?.pages ?? 1));
+        setBotsTotal(Number(d?.total ?? 0));
+      }
       if (blRes.ok) setBlocks(((await blRes.json()).data?.items ?? []) as BlockRow[]);
       if (dRes.ok) {
         const dJson = await dRes.json().catch(() => ({}));
@@ -446,7 +572,7 @@ export default function AdminAnalyticsPage() {
     } finally {
       setLoading(false);
     }
-  }, [apiUrl, periodQuery, sessionFilter]);
+  }, [apiUrl, periodQuery, sessionFilter, sessionPage, sessionPerPage, botsPage, botsPerPage]);
 
   useEffect(() => {
     /* Микротаск: setLoading(true) внутри load() синхронно дёргает setState —
@@ -460,7 +586,7 @@ export default function AdminAnalyticsPage() {
     setVisitorsLoading(true);
     try {
       const res = await fetch(
-        `${apiUrl}/admin/analytics/visitors?${periodQuery()}&bot=${visitorFilter}&page=${visitorPage}&per_page=20`,
+        `${apiUrl}/admin/analytics/visitors?${periodQuery()}&bot=${visitorFilter}&page=${visitorPage}&per_page=${visitorPerPage}`,
         { credentials: "include", cache: "no-store" },
       );
       if (!res.ok) throw new Error(`Ошибка ${res.status}`);
@@ -474,7 +600,7 @@ export default function AdminAnalyticsPage() {
     } finally {
       setVisitorsLoading(false);
     }
-  }, [apiUrl, periodQuery, visitorFilter, visitorPage]);
+  }, [apiUrl, periodQuery, visitorFilter, visitorPage, visitorPerPage]);
 
   useEffect(() => {
     void Promise.resolve().then(() => loadVisitors());
@@ -525,18 +651,26 @@ export default function AdminAnalyticsPage() {
     });
   }, [apiUrl]);
 
+  /* Task 170: таймлайн по частям — первые 100 событий, дальше «Показать ещё». */
+  const TIMELINE_PAGE = 100;
+
   async function openTimeline(s: SessionRow) {
     setTimelineSession(s);
     setTimeline(null);
+    setTimelineTotal(0);
     setTimelineLoading(true);
     try {
-      const res = await fetch(`${apiUrl}/admin/analytics/sessions/${s.id}/events?limit=300`, {
-        credentials: "include",
-        cache: "no-store",
-      });
+      const res = await fetch(
+        `${apiUrl}/admin/analytics/sessions/${s.id}/events?limit=${TIMELINE_PAGE}&offset=0`,
+        {
+          credentials: "include",
+          cache: "no-store",
+        },
+      );
       if (res.ok) {
         const json = await res.json();
         setTimeline((json.data?.items ?? []) as TimelineEvent[]);
+        setTimelineTotal(Number(json.data?.total ?? 0));
       } else {
         setTimeline([]);
       }
@@ -544,6 +678,28 @@ export default function AdminAnalyticsPage() {
       setTimeline([]);
     } finally {
       setTimelineLoading(false);
+    }
+  }
+
+  /** Task 170: догрузка следующих событий длинного визита. */
+  async function loadMoreTimeline() {
+    if (!timelineSession || !timeline || timelineLoadingMore) return;
+    setTimelineLoadingMore(true);
+    try {
+      const res = await fetch(
+        `${apiUrl}/admin/analytics/sessions/${timelineSession.id}/events?limit=${TIMELINE_PAGE}&offset=${timeline.length}`,
+        { credentials: "include", cache: "no-store" },
+      );
+      if (res.ok) {
+        const json = await res.json();
+        const more = (json.data?.items ?? []) as TimelineEvent[];
+        setTimeline([...timeline, ...more]);
+        setTimelineTotal(Number(json.data?.total ?? timelineTotal));
+      }
+    } catch {
+      /* тихо: следующая попытка по кнопке */
+    } finally {
+      setTimelineLoadingMore(false);
     }
   }
 
@@ -681,6 +837,10 @@ export default function AdminAnalyticsPage() {
                 onClick={() => {
                   setDays(d);
                   setCustom({ from: "", to: "" });
+                  /* Task 170: смена периода — на первую страницу всех таблиц */
+                  setSessionPage(1);
+                  setBotsPage(1);
+                  setVisitorPage(1);
                 }}
                 className={`px-3 py-1.5 text-sm transition-colors ${
                   days === d && !custom.from && !custom.to
@@ -1159,6 +1319,7 @@ export default function AdminAnalyticsPage() {
               [
                 ["all", "Все"],
                 ["human", "Люди"],
+                ["order", "Заказы"],
                 ["bot", "Боты"],
                 ["blocked", "Заблокированные"],
               ] as const
@@ -1166,7 +1327,10 @@ export default function AdminAnalyticsPage() {
               <button
                 key={key}
                 type="button"
-                onClick={() => setSessionFilter(key)}
+                onClick={() => {
+                  setSessionFilter(key);
+                  setSessionPage(1);
+                }}
                 className={`px-3 py-1.5 transition-colors ${
                   sessionFilter === key
                     ? "bg-[var(--color-primary)] text-white"
@@ -1179,107 +1343,135 @@ export default function AdminAnalyticsPage() {
           </div>
         </header>
         {sessions.length === 0 ? (
-          <p className="px-4 py-6 text-sm text-[var(--color-muted)]">Сессий нет.</p>
+          <p className="px-4 py-6 text-sm text-[var(--color-muted)]">
+            {sessionFilter === "order" ? "Заказов за период нет." : "Сессий нет."}
+          </p>
         ) : (
-          <div className="overflow-x-auto">
-            <table data-testid="analytics-sessions" className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-[var(--color-border)] text-left text-xs uppercase tracking-wide text-[var(--color-muted)]">
-                  <th className="px-4 py-2 font-medium">Активность</th>
-                  <th className="px-4 py-2 font-medium">IP</th>
-                  <th className="px-4 py-2 font-medium">User-Agent</th>
-                  <th className="px-4 py-2 font-medium">Источник</th>
-                  <th className="px-4 py-2 text-right font-medium">Стр.</th>
-                  <th className="px-4 py-2 text-right font-medium">Событий</th>
-                  <th className="px-4 py-2 font-medium">Статус</th>
-                  <th className="px-4 py-2 text-right font-medium">Действия</th>
-                </tr>
-              </thead>
-              <tbody>
-                {sessions.map((s) => (
-                  <tr
-                    key={s.id}
-                    data-testid="analytics-session-row"
-                    className={`border-b border-[var(--color-border)] last:border-0 ${
-                      /* Task 169: дошёл до заказа — подсвечиваем зелёным */
-                      (s.orders ?? 0) > 0 ? "bg-[var(--color-order-soft)]" : ""
-                    }`}
-                  >
-                    <td className="whitespace-nowrap px-4 py-2 text-[13px]">{fmtTime(s.last_seen)}</td>
-                    <td className="whitespace-nowrap px-4 py-2 font-mono text-[13px]">{s.ip_mask || "—"}</td>
-                    <td className="max-w-[220px] truncate px-4 py-2 text-[13px] text-[var(--color-muted)]" title={s.user_agent}>
-                      {shortUa(s.user_agent, 46) || "—"}
-                    </td>
-                    <td className="max-w-[160px] truncate px-4 py-2 text-[13px]">
-                      {s.referrer ? hostOf(s.referrer) : <span className="text-[var(--color-muted)]">прямой</span>}
-                    </td>
-                    <td className="px-4 py-2 text-right">{s.views}</td>
-                    <td className="px-4 py-2 text-right">{s.events}</td>
-                    <td className="px-4 py-2">
-                      {s.blocked === 1 ? (
-                        <span className="rounded-full bg-red-100 px-2 py-0.5 text-xs font-medium text-red-700">
-                          Заблокирован
-                        </span>
-                      ) : s.is_bot === 1 ? (
-                        <span
-                          className="rounded-full bg-purple-100 px-2 py-0.5 text-xs font-medium text-purple-800"
-                          title={s.bot_reason}
-                        >
-                          Бот
-                          {s.bot_reason === "behavior"
-                            ? " (поведение)"
-                            : s.bot_reason.startsWith("fp:")
-                              ? " (отпечаток)"
-                              : ""}
-                        </span>
-                      ) : (s.bot_score ?? 0) >= SUSPICION_THRESHOLD ? (
-                        <span
-                          className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800"
-                          title={`Балл похожести на бота: ${s.bot_score}`}
-                        >
-                          Подозрение {s.bot_score}
-                        </span>
-                      ) : (
-                        <span className="rounded-full bg-green-100 px-2 py-0.5 text-xs font-medium text-green-800">
-                          Человек
-                        </span>
-                      )}{" "}
-                      {(s.orders ?? 0) > 0 && (
-                        <span
-                          data-testid="analytics-order-badge"
-                          className="whitespace-nowrap rounded-full bg-green-600 px-2 py-0.5 text-xs font-medium text-white"
-                          title="С этой сессии оформлен заказ (кука lk_vid совпала с заказом)"
-                        >
-                          Заказ: {s.orders}
-                        </span>
-                      )}
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-2 text-right">
-                      <button
-                        type="button"
-                        onClick={() => void openTimeline(s)}
-                        className="rounded-lg border border-[var(--color-border)] px-2 py-1 text-xs hover:bg-[var(--color-bg-soft)]"
-                        title="Показать визит по шагам"
-                      >
-                        🧭 Визит
-                      </button>{" "}
-                      <button
-                        type="button"
-                        onClick={() => void toggleBlock(s)}
-                        className={`rounded-lg border px-2 py-1 text-xs ${
-                          s.blocked === 1
-                            ? "border-green-200 text-green-700 hover:bg-green-50"
-                            : "border-red-200 text-red-600 hover:bg-red-50"
-                        }`}
-                      >
-                        {s.blocked === 1 ? "✅ Разблокировать" : "⛔ Блокировать"}
-                      </button>
-                    </td>
+          <>
+            <div className="overflow-x-auto">
+              <table data-testid="analytics-sessions" className="w-full text-sm">
+                <thead>
+                  <tr className="border-b border-[var(--color-border)] text-left text-xs uppercase tracking-wide text-[var(--color-muted)]">
+                    <th className="px-4 py-2 font-medium">Активность</th>
+                    <th className="px-4 py-2 font-medium">IP</th>
+                    <th className="px-4 py-2 font-medium">User-Agent</th>
+                    <th className="px-4 py-2 font-medium">Источник</th>
+                    {/* Task 170: заказы — отдельной графой, не внутри статуса */}
+                    <th className="px-4 py-2 text-right font-medium">Заказы</th>
+                    <th className="px-4 py-2 text-right font-medium">Стр.</th>
+                    <th className="px-4 py-2 text-right font-medium">Событий</th>
+                    <th className="px-4 py-2 font-medium">Статус</th>
+                    <th className="px-4 py-2 text-right font-medium">Действия</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {sessions.map((s) => (
+                    <tr
+                      key={s.id}
+                      data-testid="analytics-session-row"
+                      className={`border-b border-[var(--color-border)] last:border-0 ${
+                        /* Task 169: дошёл до заказа — подсвечиваем зелёным */
+                        (s.orders ?? 0) > 0 ? "bg-[var(--color-order-soft)]" : ""
+                      }`}
+                    >
+                      <td className="whitespace-nowrap px-4 py-2 text-[13px]">{fmtTime(s.last_seen)}</td>
+                      <td className="whitespace-nowrap px-4 py-2 font-mono text-[13px]">{s.ip_mask || "—"}</td>
+                      <td className="max-w-[220px] truncate px-4 py-2 text-[13px] text-[var(--color-muted)]" title={s.user_agent}>
+                        {shortUa(s.user_agent, 46) || "—"}
+                      </td>
+                      <td className="max-w-[160px] truncate px-4 py-2 text-[13px]">
+                        {s.referrer ? hostOf(s.referrer) : <span className="text-[var(--color-muted)]">прямой</span>}
+                      </td>
+                      {/* Task 170: отдельная графа заказов — зелёный бейдж с числом,
+                          пусто — тире; по клику на «Визит» видно всю цепочку кликов */}
+                      <td className="px-4 py-2 text-right">
+                        {(s.orders ?? 0) > 0 ? (
+                          <span
+                            data-testid="analytics-order-badge"
+                            className="whitespace-nowrap rounded-full bg-green-600 px-2 py-0.5 text-xs font-medium text-white"
+                            title="С этой сессии оформлен заказ (кука lk_vid совпала с заказом) — вся цепочка кликов в «Визите»"
+                          >
+                            ✓ Заказ: {s.orders}
+                          </span>
+                        ) : (
+                          <span className="text-[var(--color-muted)]">—</span>
+                        )}
+                      </td>
+                      <td className="px-4 py-2 text-right">{s.views}</td>
+                      <td className="px-4 py-2 text-right">{s.events}</td>
+                      <td className="px-4 py-2">
+                        {s.blocked === 1 ? (
+                          <span className="rounded-full bg-red-100 px-2 py-0.5 text-xs font-medium text-red-700">
+                            Заблокирован
+                          </span>
+                        ) : s.is_bot === 1 ? (
+                          <span
+                            className="rounded-full bg-purple-100 px-2 py-0.5 text-xs font-medium text-purple-800"
+                            title={s.bot_reason}
+                          >
+                            Бот
+                            {s.bot_reason === "behavior"
+                              ? " (поведение)"
+                              : s.bot_reason.startsWith("fp:")
+                                ? " (отпечаток)"
+                                : ""}
+                          </span>
+                        ) : (s.bot_score ?? 0) >= SUSPICION_THRESHOLD ? (
+                          <span
+                            className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800"
+                            title={`Балл похожести на бота: ${s.bot_score}`}
+                          >
+                            Подозрение {s.bot_score}
+                          </span>
+                        ) : (
+                          <span className="rounded-full bg-green-100 px-2 py-0.5 text-xs font-medium text-green-800">
+                            Человек
+                          </span>
+                        )}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-2 text-right">
+                        <button
+                          type="button"
+                          onClick={() => void openTimeline(s)}
+                          className="rounded-lg border border-[var(--color-border)] px-2 py-1 text-xs hover:bg-[var(--color-bg-soft)]"
+                          title="Показать визит по шагам: страницы, клики, корзина, заказ"
+                        >
+                          🧭 Визит
+                        </button>{" "}
+                        <button
+                          type="button"
+                          onClick={() => void toggleBlock(s)}
+                          className={`rounded-lg border px-2 py-1 text-xs ${
+                            s.blocked === 1
+                              ? "border-green-200 text-green-700 hover:bg-green-50"
+                              : "border-red-200 text-red-600 hover:bg-red-50"
+                          }`}
+                        >
+                          {s.blocked === 1 ? "✅ Разблокировать" : "⛔ Блокировать"}
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {/* Task 170: пагинация — показаны не первые 60, а страницы */}
+            <TablePager
+              wrapTestid="analytics-sessions-pager"
+              sizeTestid="analytics-session-page-size"
+              prevTestid="analytics-sessions-prev"
+              nextTestid="analytics-sessions-next"
+              page={sessionPage}
+              pages={sessionPages}
+              total={sessionTotal}
+              perPage={sessionPerPage}
+              onPage={(pg) => setSessionPage(pg)}
+              onPerPage={(n) => {
+                setSessionPerPage(n);
+                setSessionPage(1);
+              }}
+            />
+          </>
         )}
       </section>
 
@@ -1302,6 +1494,7 @@ export default function AdminAnalyticsPage() {
             {([
               ["all", "Все"],
               ["human", "Люди"],
+              ["order", "Заказы"],
               ["bot", "Боты"],
             ] as const).map(([value, label]) => (
               <button
@@ -1429,31 +1622,22 @@ export default function AdminAnalyticsPage() {
             </table>
           </div>
         )}
-        <footer className="flex items-center justify-between gap-3 border-t border-[var(--color-border)] px-4 py-3">
-          <span className="text-xs text-[var(--color-muted)]">
-            Всего: {fmtNum(visitorTotal)} · страница {fmtNum(visitorPage)} из {fmtNum(visitorPages)}
-          </span>
-          <div className="flex gap-2">
-            <button
-              type="button"
-              data-testid="analytics-visitors-prev"
-              disabled={visitorPage <= 1}
-              onClick={() => setVisitorPage((p) => Math.max(1, p - 1))}
-              className="rounded-lg border border-[var(--color-border)] px-3 py-1 text-xs disabled:opacity-40"
-            >
-              ‹ Назад
-            </button>
-            <button
-              type="button"
-              data-testid="analytics-visitors-next"
-              disabled={visitorPage >= visitorPages}
-              onClick={() => setVisitorPage((p) => Math.min(visitorPages, p + 1))}
-              className="rounded-lg border border-[var(--color-border)] px-3 py-1 text-xs disabled:opacity-40"
-            >
-              Вперёд ›
-            </button>
-          </div>
-        </footer>
+        {/* Task 170: пагинация с выбором количества строк 20/50/100 */}
+        <TablePager
+          wrapTestid="analytics-visitors-pager"
+          sizeTestid="analytics-visitor-page-size"
+          prevTestid="analytics-visitors-prev"
+          nextTestid="analytics-visitors-next"
+          page={visitorPage}
+          pages={visitorPages}
+          total={visitorTotal}
+          perPage={visitorPerPage}
+          onPage={(pg) => setVisitorPage(pg)}
+          onPerPage={(n) => {
+            setVisitorPerPage(n);
+            setVisitorPage(1);
+          }}
+        />
       </section>
 
       {/* Боты и краулеры */}
@@ -1516,6 +1700,22 @@ export default function AdminAnalyticsPage() {
             </table>
           </div>
         )}
+        {/* Task 170: пагинация ботов — весь список по страницам, 20/50/100 строк */}
+        <TablePager
+          wrapTestid="analytics-bots-pager"
+          sizeTestid="analytics-bot-page-size"
+          prevTestid="analytics-bots-prev"
+          nextTestid="analytics-bots-next"
+          page={botsPage}
+          pages={botsPages}
+          total={botsTotal}
+          perPage={botsPerPage}
+          onPage={(pg) => setBotsPage(pg)}
+          onPerPage={(n) => {
+            setBotsPerPage(n);
+            setBotsPage(1);
+          }}
+        />
         {blocks.length > 0 && (
           <div className="border-t border-[var(--color-border)] px-4 py-3">
             <h3 className="text-[13px] font-semibold text-[var(--color-heading)]">
@@ -1619,11 +1819,32 @@ export default function AdminAnalyticsPage() {
               <p className="text-sm text-[var(--color-muted)]">Событий не записано.</p>
             )}
             {timeline && timeline.length > 0 && (
-              <ol className="space-y-1.5">
-                {timeline.map((ev, i) => (
-                  <EventItem key={i} ev={ev} />
-                ))}
-              </ol>
+              <>
+                <ol className="space-y-1.5">
+                  {timeline.map((ev, i) => (
+                    <EventItem key={i} ev={ev} />
+                  ))}
+                </ol>
+                {/* Task 170: длинные визиты не обрезаются — догрузка по 100 */}
+                {timeline.length < timelineTotal && (
+                  <div className="mt-3 text-center">
+                    <button
+                      type="button"
+                      data-testid="analytics-load-more"
+                      onClick={() => void loadMoreTimeline()}
+                      disabled={timelineLoadingMore}
+                      className="rounded-[10px] border border-[var(--color-border)] bg-[var(--color-card)] px-4 py-1.5 text-sm text-[var(--color-body)] hover:bg-[var(--color-bg-soft)] disabled:opacity-50"
+                    >
+                      {timelineLoadingMore
+                        ? "Загружаем…"
+                        : `Показать ещё (${fmtNum(timelineTotal - timeline.length)})`}
+                    </button>
+                    <p className="mt-1 text-[11px] text-[var(--color-muted)]">
+                      Загружено {fmtNum(timeline.length)} из {fmtNum(timelineTotal)} событий визита
+                    </p>
+                  </div>
+                )}
+              </>
             )}
           </div>
         </div>

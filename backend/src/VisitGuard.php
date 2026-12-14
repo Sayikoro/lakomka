@@ -597,11 +597,19 @@ class VisitGuard
             );
             $recent->execute([$sessionId, date('c', time() - 120)]);
             if ((int)$recent->fetchColumn() >= 25) {
-                $flip = $pdo->prepare(
-                    "UPDATE visit_sessions SET is_bot = 1, bot_reason = 'behavior' WHERE id = ? AND is_bot = 0"
-                );
-                $flip->execute([$sessionId]);
-                if ($flip->rowCount() === 1 && $vid !== '') {
+                /* Task 170 (фикс регресса task134): причина флуда сильнее
+                   отпечатка — перезаписываем reason даже после fp-флипа.
+                   Раньше AND is_bot = 0 блокировал перезапись после того,
+                   как fp выставил is_bot = 1, и флуд оставался с причиной
+                   «fp:no-lang,no-input». Счётчик bot_visits посетителя по-
+                   прежнему растёт один раз — по факту первого флипа. */
+                $was = $pdo->prepare('SELECT is_bot FROM visit_sessions WHERE id = ?');
+                $was->execute([$sessionId]);
+                $wasBot = (int)$was->fetchColumn();
+                $pdo->prepare(
+                    "UPDATE visit_sessions SET is_bot = 1, bot_reason = 'behavior' WHERE id = ?"
+                )->execute([$sessionId]);
+                if ($wasBot === 0 && $vid !== '') {
                     self::visitorBotVisit($pdo, $vid);
                 }
                 $behaviorMarked = true;
@@ -613,11 +621,15 @@ class VisitGuard
            из очереди. ≥ 8 pageview в одном батче — бот. Причина флуда
            (behavior) сильнее — не перетираем её всплеском. */
         if (!$isBot && !$behaviorMarked && $views >= 8) {
-            $flip = $pdo->prepare(
-                "UPDATE visit_sessions SET is_bot = 1, bot_reason = 'behavior-burst' WHERE id = ? AND is_bot = 0"
-            );
-            $flip->execute([$sessionId]);
-            if ($flip->rowCount() === 1 && $vid !== '') {
+            /* Task 170: тот же фикс иерархии — всплеск перекрывает fp
+               (но не behavior, он отфильтрован $behaviorMarked выше). */
+            $was = $pdo->prepare('SELECT is_bot FROM visit_sessions WHERE id = ?');
+            $was->execute([$sessionId]);
+            $wasBot = (int)$was->fetchColumn();
+            $pdo->prepare(
+                "UPDATE visit_sessions SET is_bot = 1, bot_reason = 'behavior-burst' WHERE id = ?"
+            )->execute([$sessionId]);
+            if ($wasBot === 0 && $vid !== '') {
                 self::visitorBotVisit($pdo, $vid);
             }
         }

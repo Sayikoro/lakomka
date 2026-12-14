@@ -136,6 +136,11 @@ const bad = (m) => { fails++; console.log(`  FAIL ${m}`); };
   ap.on("pageerror", (e) => errors.push("analytics: " + String(e)));
   await ap.goto(BASE + "/admin/analytics", { waitUntil: "load", timeout: 30000 });
   await ap.locator('[data-testid="analytics-sessions"]').waitFor({ state: "visible", timeout: 20000 });
+  /* Task 170: таблица сессий теперь пагинирована (20 строк/стр) —
+     раскрываем 100, чтобы legacy-строки были видны, как раньше при limit=200 */
+
+  await ap.locator('[data-testid="analytics-session-page-size"]').selectOption("100").catch(() => {});
+  await ap.waitForTimeout(1200);
 
   /* Хабаровское время: legacy-визит 02:31+03:00 → показывается как «13.12, 09:31»
      (таблица показывает last_seen; 09:30 — first_seen, проверен в секции A) */
@@ -193,15 +198,14 @@ const bad = (m) => { fails++; console.log(`  FAIL ${m}`); };
     headers: { "Content-Type": "application/json", "User-Agent": "T169RefreshBot/1.0" },
     body: JSON.stringify({ sid: "t169fresh02", events: [] }),
   });
-  const before = await ap.locator('[data-testid="analytics-session-row"]').count();
+  /* Task 170: страница пагинирована и может быть полна — новый визит
+     виден появлением строки на первой странице, не ростом счётчика */
   await ap.locator('[data-testid="analytics-refresh"]').click();
   await ap.locator('[data-testid="analytics-session-row"]', { hasText: "T169RefreshBot" })
+    .first()
     .waitFor({ state: "visible", timeout: 15000 })
-    .catch(() => {});
-  const afterRows = await ap.locator('[data-testid="analytics-session-row"]').count();
-  afterRows > before
-    ? ok(`кнопка «Обновить» подтянула новый визит (${before} → ${afterRows})`)
-    : bad("«Обновить» не добавил новый визит в таблицу");
+    .then(() => ok("кнопка «Обновить» подтянула новый визит (строка появилась)"))
+    .catch(() => bad("«Обновить» не добавил новый визит в таблицу"));
 
   /* Периоды живы: переключение 30 дн. не ломает сводку */
   await ap.locator('[data-testid="analytics-period"] button', { hasText: "30 дн." }).click();

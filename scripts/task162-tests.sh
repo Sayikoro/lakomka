@@ -112,7 +112,7 @@ grep -q "'via'    => \$via," "$U" && ok "GH-check: ответ помечает �
 T="src/app/admin/analytics/page.tsx"
 grep -q 'data-testid="analytics-visitors"' "$T" && ok "админка: таблица «Постоянные посетители»" || bad "админка: нет таблицы посетителей"
 grep -q 'data-testid="analytics-visitor-filter"' "$T" && ok "админка: фильтр все/люди/боты" || bad "админка: нет фильтра посетителей"
-grep -q 'data-testid="analytics-visitors-prev"' "$T" && grep -q 'data-testid="analytics-visitors-next"' "$T" \
+grep -q 'prevTestid="analytics-visitors-prev"' "$T" && grep -q 'nextTestid="analytics-visitors-next"' "$T" \
   && ok "админка: пагинация посетителей" || bad "админка: нет пагинации"
 grep -q 'data-testid="analytics-utm-sources"' "$T" && ok "админка: UTM-блок в «Откуда приходят»" || bad "админка: нет UTM-блока"
 grep -q 'label="Посетители (куки)"' "$T" && grep -q 'label="Вернулись снова"' "$T" \

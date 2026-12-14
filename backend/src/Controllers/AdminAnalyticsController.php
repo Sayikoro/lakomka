@@ -17,6 +17,9 @@ class AdminAnalyticsController
     /** Разрешённые окна периода (сутки). */
     private const DAYS = [1, 3, 7, 30];
 
+    /** Разрешённые размеры страницы таблиц (Task 170: выбор 20/50/100 в UI). */
+    private const PAGE_SIZES = [20, 50, 100];
+
     /* ============================ СВОДКА ============================ */
 
     /** GET /api/admin/analytics/summary?days=7[&from=YYYY-MM-DD&to=YYYY-MM-DD]
@@ -436,7 +439,16 @@ class AdminAnalyticsController
 
     /* ========================== СЕССИИ ============================== */
 
-    /** GET /api/admin/analytics/sessions?days=7&bot=all|bot|human|blocked&limit=60[&from&to] */
+    /** GET /api/admin/analytics/sessions?days=7&bot=all|human|bot|blocked|order&page=1&per_page=20
+     *  [&from=YYYY-MM-DD&to=YYYY-MM-DD]
+     *
+     *  Task 170: серверная пагинация — page/per_page (выбор 20/50/100 в UI)
+     *  + total/pages; раньше список жёстко резался 60 сессиями и «ранние
+     *  визиты» посмотреть было нельзя. Легаси limit= (старые клиенты,
+     *  task134/task169) трактуется как размер страницы — прежние вызовы
+     *  не обрезаются двадцатью строками. Фильтр bot=order — только
+     *  сессии покупателей (с getOrder-связкой orders.visitor_vid).
+     */
     public static function sessions(PDO $pdo): void
     {
         Auth::requireAuth();
@@ -444,10 +456,15 @@ class AdminAnalyticsController
         $cutoff = $range['from'];
         $upper  = $range['to'];
         $bot = (string)($_GET['bot'] ?? 'all');
-        $limit = (int)($_GET['limit'] ?? 60);
-        if ($limit < 1 || $limit > 200) {
-            $limit = 60;
+        if (isset($_GET['per_page'])) {
+            $perPage = (int)$_GET['per_page'];
+            if (!in_array($perPage, self::PAGE_SIZES, true)) {
+                $perPage = 20;
+            }
+        } else {
+            $perPage = max(1, min(200, (int)($_GET['limit'] ?? 20)));
         }
+        $page = max(1, (int)($_GET['page'] ?? 1));
 
         $where = ['last_seen >= ?', 'last_seen <= ?'];
         $params = [$cutoff, $upper];
@@ -457,7 +474,21 @@ class AdminAnalyticsController
             $where[] = 'is_bot = 0';
         } elseif ($bot === 'blocked') {
             $where[] = 'blocked = 1';
+        } elseif ($bot === 'order') {
+            $where[] = "EXISTS (SELECT 1 FROM orders o
+                       WHERE o.visitor_vid IS NOT NULL AND o.visitor_vid != ''
+                         AND o.visitor_vid = visit_sessions.vid)";
         }
+        $whereSql = implode(' AND ', $where);
+
+        $countStmt = $pdo->prepare("SELECT COUNT(*) FROM visit_sessions WHERE $whereSql");
+        $countStmt->execute($params);
+        $total = (int)$countStmt->fetchColumn();
+        $pages = max(1, (int)ceil($total / $perPage));
+        if ($page > $pages) {
+            $page = $pages;
+        }
+        $offset = ($page - 1) * $perPage;
 
         $stmt = $pdo->prepare(
             "SELECT id, sid, ip_hash, ip_mask, user_agent, is_bot, bot_reason, blocked,
@@ -470,17 +501,25 @@ class AdminAnalyticsController
                     COALESCE((SELECT COUNT(*) FROM orders o
                               WHERE o.visitor_vid IS NOT NULL AND o.visitor_vid != ''
                                 AND o.visitor_vid = visit_sessions.vid), 0) AS orders
-             FROM visit_sessions WHERE " . implode(' AND ', $where) . '
-             ORDER BY last_seen DESC LIMIT ' . $limit
+             FROM visit_sessions WHERE $whereSql
+             ORDER BY last_seen DESC LIMIT $perPage OFFSET $offset"
         );
         $stmt->execute($params);
 
-        jsonResponse(['data' => ['items' => $stmt->fetchAll() ?: []]]);
+        jsonResponse(['data' => [
+            'items' => $stmt->fetchAll() ?: [],
+            'page' => $page,
+            'per_page' => $perPage,
+            'total' => $total,
+            'pages' => $pages,
+        ]]);
     }
 
-    /** GET /api/admin/analytics/visitors?days=7&bot=all|human|bot&page=1&per_page=20
+    /** GET /api/admin/analytics/visitors?days=7&bot=all|human|bot|order&page=1&per_page=20
      *  Task 162: постоянные посетители (кука lk_vid) — сколько раз заходил,
-     *  человек или бот, откуда. Пагинация по страницам. */
+     *  человек или бот, откуда. Пагинация по страницам.
+     *  Task 170: фильтр bot=order — только покупатели; per_page из UI
+     *  (20/50/100) проходит как есть. */
     public static function visitors(PDO $pdo): void
     {
         Auth::requireAuth();
@@ -498,6 +537,10 @@ class AdminAnalyticsController
             $where[] = 'bot_visits >= visits';
         } elseif ($bot === 'human') {
             $where[] = 'bot_visits < visits';
+        } elseif ($bot === 'order') {
+            $where[] = "EXISTS (SELECT 1 FROM orders o
+                       WHERE o.visitor_vid IS NOT NULL AND o.visitor_vid != ''
+                         AND o.visitor_vid = visitors.vid)";
         }
         $whereSql = implode(' AND ', $where);
 
@@ -663,18 +706,26 @@ class AdminAnalyticsController
         ]]);
     }
 
-    /** GET /api/admin/analytics/sessions/{id}/events?limit=300 — таймлайн визита. */
+    /** GET /api/admin/analytics/sessions/{id}/events?limit=100&offset=0 — таймлайн визита.
+     *  Task 170: offset-пагинация + total — длинные визиты больше не
+     *  обрезаются тремя сотнями событий, UI подгружает «Показать ещё». */
     public static function sessionEvents(PDO $pdo, int $id): void
     {
         Auth::requireAuth();
-        $limit = (int)($_GET['limit'] ?? 300);
-        if ($limit < 1 || $limit > 500) {
-            $limit = 300;
+        $limit = (int)($_GET['limit'] ?? 100);
+        if ($limit < 1 || $limit > 200) {
+            $limit = 100;
         }
+        $offset = max(0, (int)($_GET['offset'] ?? 0));
+
+        $countStmt = $pdo->prepare('SELECT COUNT(*) FROM visit_events WHERE session_id = ?');
+        $countStmt->execute([$id]);
+        $total = (int)$countStmt->fetchColumn();
 
         $stmt = $pdo->prepare(
             "SELECT type, path, gift_slug, gift_name, meta, created_at
-             FROM visit_events WHERE session_id = ? ORDER BY id ASC LIMIT $limit"
+             FROM visit_events WHERE session_id = ?
+             ORDER BY id ASC LIMIT $limit OFFSET $offset"
         );
         $stmt->execute([$id]);
         $items = [];
@@ -688,16 +739,40 @@ class AdminAnalyticsController
         $s->execute([$id]);
         $session = $s->fetch();
 
-        jsonResponse(['data' => ['session' => $session ?: null, 'items' => $items]]);
+        jsonResponse(['data' => [
+            'session' => $session ?: null,
+            'items' => $items,
+            'total' => $total,
+            'offset' => $offset,
+            'limit' => $limit,
+        ]]);
     }
 
     /* ============================ БОТЫ ============================== */
 
-    /** GET /api/admin/analytics/bots?days=7[&from&to] — краулеры на публичных API. */
+    /** GET /api/admin/analytics/bots?days=7[&from&to]&page=1&per_page=20 — краулеры
+     *  на публичных API. Task 170: серверная пагинация (page/per_page/total/pages)
+     *  вместо жёсткого LIMIT 60 — весь список бот-хитов доступен по страницам. */
     public static function bots(PDO $pdo): void
     {
         Auth::requireAuth();
         $range = self::rangeParam();
+        $perPage = (int)($_GET['per_page'] ?? 20);
+        if (!in_array($perPage, self::PAGE_SIZES, true)) {
+            $perPage = 20;
+        }
+        $page = max(1, (int)($_GET['page'] ?? 1));
+
+        $countStmt = $pdo->prepare(
+            'SELECT COUNT(*) FROM (SELECT 1 FROM bot_hits WHERE last_seen >= ? AND last_seen <= ? GROUP BY ua, ip_hash)'
+        );
+        $countStmt->execute([$range['from'], $range['to']]);
+        $total = (int)$countStmt->fetchColumn();
+        $pages = max(1, (int)ceil($total / $perPage));
+        if ($page > $pages) {
+            $page = $pages;
+        }
+        $offset = ($page - 1) * $perPage;
 
         /* Группируем по ip_hash (а не по маске): маска обобщает соседние
            адреса, а блокировка должна работать по точному хешу. */
@@ -705,11 +780,17 @@ class AdminAnalyticsController
             "SELECT ua, ip_hash, MAX(ip_mask) ip_mask, SUM(hits) hits, MAX(last_seen) last_seen,
                     COUNT(DISTINCT path) paths
              FROM bot_hits WHERE last_seen >= ? AND last_seen <= ?
-             GROUP BY ua, ip_hash ORDER BY hits DESC LIMIT 60"
+             GROUP BY ua, ip_hash ORDER BY hits DESC LIMIT $perPage OFFSET $offset"
         );
         $stmt->execute([$range['from'], $range['to']]);
 
-        jsonResponse(['data' => ['items' => $stmt->fetchAll() ?: []]]);
+        jsonResponse(['data' => [
+            'items' => $stmt->fetchAll() ?: [],
+            'page' => $page,
+            'per_page' => $perPage,
+            'total' => $total,
+            'pages' => $pages,
+        ]]);
     }
 
     /* ====================== БЛОКИРОВКА IP =========================== */
