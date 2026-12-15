@@ -203,8 +203,11 @@ const bad = (m) => { fails++; console.log(`  FAIL ${m}`); };
   if (fullCount === 130) ok("таймлайн: после догрузки все 130 событий"); else bad(`после догрузки: ${fullCount}`);
   const moreGone = (await moreBtn.count()) === 0;
   if (moreGone) ok("кнопка «Показать ещё» скрылась — всё загружено"); else bad("кнопка догрузки осталась");
+  /* Task 171: Esc теперь реально закрывает карточку визита — костыль
+     «клик по углу (10,10)» убран: с закрытой карточкой он попадает в
+     навигацию админки и уводит со страницы (поймано регрессом). */
   await page.keyboard.press("Escape");
-  await page.mouse.click(10, 10);
+  await page.waitForSelector('[data-testid="analytics-timeline"]', { state: "detached", timeout: 5000 });
 
   /* ── E. Боты: пагинация ── */
   console.log("── E. Боты: пагинация 20/50 ──");

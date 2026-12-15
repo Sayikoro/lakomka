@@ -735,9 +735,21 @@ class AdminAnalyticsController
             $items[] = $r;
         }
 
-        $s = $pdo->prepare('SELECT id, sid, ip_hash, ip_mask, user_agent, is_bot, bot_reason, blocked, referrer, landing, screen, views, events, first_seen, last_seen, bot_score, webdriver, mouse_moves, touches, key_downs, no_input, accept_lang, fp FROM visit_sessions WHERE id = ?');
+        $s = $pdo->prepare('SELECT id, sid, ip_hash, ip_mask, user_agent, is_bot, bot_reason, blocked, referrer, landing, screen, views, events, first_seen, last_seen, bot_score, webdriver, mouse_moves, touches, key_downs, no_input, accept_lang, fp, vid FROM visit_sessions WHERE id = ?');
         $s->execute([$id]);
         $session = $s->fetch();
+
+        /* Task 171: счётчики по типам событий ЗА ВЕСЬ визит — шапка карточки
+           («кликов: N», «в корзину: N») показывает честные числа даже когда
+           загружена только первая страница таймлайна (100 событий). */
+        $statStmt = $pdo->prepare(
+            'SELECT type, COUNT(*) c FROM visit_events WHERE session_id = ? GROUP BY type'
+        );
+        $statStmt->execute([$id]);
+        $stats = new stdClass();
+        foreach ($statStmt->fetchAll() ?: [] as $r) {
+            $stats->{$r['type']} = (int)$r['c'];
+        }
 
         jsonResponse(['data' => [
             'session' => $session ?: null,
@@ -745,6 +757,7 @@ class AdminAnalyticsController
             'total' => $total,
             'offset' => $offset,
             'limit' => $limit,
+            'stats' => $stats,
         ]]);
     }
 

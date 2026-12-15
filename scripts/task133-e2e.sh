@@ -100,7 +100,8 @@ E "var b=document.querySelector('[data-testid=analytics-sessions] tbody button')
 sleep 2
 E "!!document.querySelector('[data-testid=analytics-timeline]')" | grep -q true && ok "модалка таймлайна показана" || bad "нет analytics-timeline"
 TLTXT=$(E "(document.querySelector('[data-testid=analytics-timeline]')?.innerText||'').slice(0,800)")
-echo "$TLTXT" | grep -q "Страница" && ok "таймлайн содержит события визита ($(echo "$TLTXT" | head -c 80 | tr '\n' ' ')…)" || bad "таймлайн пуст: $TLTXT"
+# Task 171: таймлайн переработан в «Ход визита» по шагам — маркер стал им
+echo "$TLTXT" | grep -q "Ход визита" && ok "таймлайн содержит ход визита ($(echo "$TLTXT" | head -c 80 | tr '\n' ' ')…)" || bad "таймлайн пуст: $TLTXT"
 echo "$TLTXT" | grep -q "Отпечаток:" && ok "в модалке виден отпечаток визита (Task 134)" || bad "нет блока отпечатка"
 E "document.querySelector('[data-testid=analytics-timeline] .text-\\\\[var(--color-muted)\\\\]')?.textContent" >/dev/null 2>&1 || true
 

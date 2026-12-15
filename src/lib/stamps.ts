@@ -57,6 +57,14 @@ export function fmtKhabShort(s: string | null | undefined): string {
   }).format(d);
 }
 
+/** «14:05:33» — точное время шага в карточке визита (Task 171):
+ *  секунды видны, когда человек кликает по страницам подряд. */
+export function fmtKhabClock(s: string | null | undefined): string {
+  const d = parseStamp(s);
+  if (Number.isNaN(d.getTime())) return s ?? "—";
+  return khabDTF({ hour: "2-digit", minute: "2-digit", second: "2-digit" }).format(d);
+}
+
 /** «16.12.2026» — просто дата. */
 export function fmtKhabDate(s: string | null | undefined): string {
   const d = parseStamp(s);

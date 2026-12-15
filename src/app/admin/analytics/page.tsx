@@ -21,6 +21,15 @@
    60, таймлайн — 300, постоянные посетители листались только по 20),
    чтобы ранние визиты и клики были видны всегда.
 
+   Task 171: карточка визита «🧭 Визит» переработана под человека:
+   шапка с понятными цифрами (длительность, клики, корзина — честные
+   счётчики за ВЕСЬ визит от бэкенда, даже когда загружена первая сотня
+   событий), браузер/ОС из User-Agent, посадочная по-русски; ход визита
+   разбит на ШАГИ по страницам (pageview открывает шаг, клики/подарки
+   ложатся внутрь), клики описаны по-человечески («Клик по кнопке
+   „В корзину“») вместо сырого дампа meta, время шага — с секундами
+   (fmtKhabClock), добавление в корзину подсвечено зелёным.
+
    Данные: GET /api/admin/analytics/* (просмотр — все роли),
    блокировка/разблокировка — редактор+, очистка — супер-админ.
    ============================================================ */
@@ -28,7 +37,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useConfirm, useToast } from "@/components/admin/Feedback";
 import { DailyChart, type DayRow } from "@/components/admin/DailyChart";
-import { parseStamp } from "@/lib/stamps";
+import { fmtKhabClock, parseStamp } from "@/lib/stamps";
 import { ORDER_STATUS_LABELS } from "@/lib/order-status";
 
 interface Period {
@@ -228,6 +237,194 @@ const CONTACT_LABELS: Record<string, string> = {
   max: "МАКС",
 };
 
+/* ═══════════ Task 171: понятная карточка визита — хелперы ═══════════ */
+
+/** Длительность по-человечески: «45 с», «1 мин 20 с», «1 ч 05 мин». */
+function fmtDur(sec: number | null): string {
+  if (sec == null || !Number.isFinite(sec) || sec < 0) return "";
+  if (sec < 60) return `${sec} с`;
+  const m = Math.floor(sec / 60);
+  const s = Math.round(sec % 60);
+  if (m < 60) return s > 0 ? `${m} мин ${s} с` : `${m} мин`;
+  const h = Math.floor(m / 60);
+  const mm = m % 60;
+  return mm > 0 ? `${h} ч ${mm} мин` : `${h} ч`;
+}
+
+/** Браузер и ОС одной строкой из User-Agent: «Chrome 126 · Windows». */
+function parseUa(ua: string): string {
+  if (!ua) return "";
+  const ver = (re: RegExp) => (ua.match(re)?.[1] ?? "").split(".")[0];
+  let browser = "";
+  if (/YaBrowser\//.test(ua)) browser = `Яндекс.Браузер ${ver(/YaBrowser\/([\d.]+)/)}`;
+  else if (/Edg\//.test(ua)) browser = `Edge ${ver(/Edg\/([\d.]+)/)}`;
+  else if (/OPR\//.test(ua)) browser = `Opera ${ver(/OPR\/([\d.]+)/)}`;
+  else if (/Firefox\//.test(ua)) browser = `Firefox ${ver(/Firefox\/([\d.]+)/)}`;
+  else if (/Chromium\//.test(ua)) browser = `Chromium ${ver(/Chromium\/([\d.]+)/)}`;
+  else if (/Chrome\//.test(ua)) browser = `Chrome ${ver(/Chrome\/([\d.]+)/)}`;
+  else if (/Safari\//.test(ua)) browser = "Safari";
+  let os = "";
+  if (/Windows NT/.test(ua)) os = "Windows";
+  else if (/Android/.test(ua)) os = "Android";
+  else if (/iPhone|iPad|iPod/.test(ua)) os = "iOS";
+  else if (/Mac OS X/.test(ua)) os = "macOS";
+  else if (/Linux/.test(ua)) os = "Linux";
+  return [browser, os].filter(Boolean).join(" · ");
+}
+
+/** Понятное название страницы маршрута (подарок — по имени из событий). */
+function pageTitleOf(path: string, giftNames: Map<string, string>): string {
+  const p = (path ?? "").split("?")[0].replace(/\/+$/, "") || "/";
+  if (p === "/") return "Главная";
+  if (p === "/cart") return "Корзина";
+  if (p === "/checkout") return "Оформление заказа";
+  if (p === "/order") return "Заказ оформлен";
+  if (p === "/catalog") return "Каталог";
+  if (p === "/catalogs") return "Каталоги (PDF)";
+  if (p === "/privacy") return "Конфиденциальность";
+  const m = p.match(/^\/product\/([^/]+)$/);
+  if (m) {
+    const slug = decodeURIComponent(m[1]);
+    return `Подарок: ${giftNames.get(slug) ?? slug}`;
+  }
+  return p;
+}
+
+/** Имена подарков «slug → название» из событий визита (для заголовков шагов). */
+function giftNamesOf(events: TimelineEvent[]): Map<string, string> {
+  const map = new Map<string, string>();
+  for (const ev of events) {
+    if (ev.gift_slug && ev.gift_name) map.set(ev.gift_slug, ev.gift_name);
+  }
+  return map;
+}
+
+/** Человекочитаемое описание события: клик — ПО ЧЕМУ, корзина — ЧТО положил. */
+function eventText(ev: TimelineEvent): string {
+  const meta = ev.meta ?? {};
+  const name = ev.gift_name || ev.gift_slug || "";
+  switch (ev.type) {
+    case "click": {
+      const tag = String(meta.tag ?? "");
+      const text = String(meta.text ?? "").trim();
+      const noun = tag === "a" ? "по ссылке" : tag === "button" ? "по кнопке" : "по элементу";
+      return text ? `Клик ${noun} «${text}»` : `Клик ${noun}`;
+    }
+    case "gift_view":
+      return name ? `Смотрел подарок «${name}»` : "Смотрел подарок";
+    case "cart_add":
+      return name ? `В корзину: «${name}»` : "Добавил в корзину";
+    case "gift_share":
+      return name
+        ? `Поделился подарком «${name}»${meta.channel ? ` (${String(meta.channel)})` : ""}`
+        : "Поделился подарком";
+    case "contact_click": {
+      const kind = String(meta.kind ?? "");
+      return `Клик по контакту: ${CONTACT_LABELS[kind] ?? (kind || "—")}`;
+    }
+    case "pdf_open":
+      return `Открыл PDF${meta.title ? ` «${String(meta.title)}»` : ""}`;
+    case "scroll":
+      return `Доскроллил до ${meta.pct ?? "—"}%`;
+    case "leave":
+      return "Ушёл со страницы";
+    default:
+      return EVENT_LABELS[ev.type] ?? ev.type;
+  }
+}
+
+/** Шаг визита: страница + всё, что человек на ней делал. */
+interface VisitStep {
+  title: string;
+  path: string;
+  /** pageview-событие (заголовок шага-«li») или null — события до первого маршрута. */
+  header: TimelineEvent | null;
+  /** Остальные события шага (клики, подарки, скролл, уход). */
+  events: TimelineEvent[];
+  start: Date | null;
+  leaveSec: number | null;
+}
+
+function attachStepEvent(st: VisitStep, ev: TimelineEvent): void {
+  st.events.push(ev);
+  if (ev.type === "leave") {
+    const sec = Number(ev.meta?.sec);
+    if (Number.isFinite(sec)) st.leaveSec = sec;
+  }
+}
+
+/** Task 171: визит по шагам — pageview открывает шаг, остальные события
+ *  ложатся в текущий шаг; scroll/leave привязываются к своей странице
+ *  (path), даже если поток событий их разорвал. Каждый рендер-«li»
+ *  соответствует ровно одному событию (pageview — заголовок шага,
+ *  остальные — строки внутри шага). */
+function groupVisitSteps(events: TimelineEvent[]): VisitStep[] {
+  const giftNames = giftNamesOf(events);
+  const steps: VisitStep[] = [];
+  let cur: VisitStep | null = null;
+  for (const ev of events) {
+    if (ev.type === "pageview") {
+      cur = {
+        title: pageTitleOf(ev.path, giftNames),
+        path: ev.path,
+        header: ev,
+        events: [],
+        start: parseStamp(ev.created_at),
+        leaveSec: null,
+      };
+      steps.push(cur);
+      continue;
+    }
+    if (!cur) {
+      cur = {
+        title: "Начало визита",
+        path: "",
+        header: null,
+        events: [],
+        start: parseStamp(ev.created_at),
+        leaveSec: null,
+      };
+      steps.push(cur);
+    }
+    if ((ev.type === "scroll" || ev.type === "leave") && ev.path && cur.path !== ev.path) {
+      const found = [...steps].reverse().find((st) => st.path === ev.path);
+      if (found) {
+        attachStepEvent(found, ev);
+        continue;
+      }
+    }
+    attachStepEvent(cur, ev);
+  }
+  return steps;
+}
+
+/** Длительность шага: из leave события, иначе — до начала следующего шага;
+ *  для последнего шага (если визит полностью загружен) — до конца записи. */
+function stepDuration(
+  st: VisitStep,
+  i: number,
+  steps: VisitStep[],
+  fullyLoaded: boolean,
+  lastSeen: string | null,
+): number | null {
+  if (st.leaveSec != null) return st.leaveSec;
+  if (st.start == null) return null;
+  if (i < steps.length - 1) {
+    const next = steps[i + 1];
+    if (next.start && next.start.getTime() > st.start.getTime()) {
+      return Math.round((next.start.getTime() - st.start.getTime()) / 1000);
+    }
+    return null;
+  }
+  if (fullyLoaded && lastSeen) {
+    const end = parseStamp(lastSeen);
+    if (!Number.isNaN(end.getTime()) && end.getTime() > st.start.getTime()) {
+      return Math.round((end.getTime() - st.start.getTime()) / 1000);
+    }
+  }
+  return null;
+}
+
 function fmtTime(iso: string): string {
   /* Task 169: штампы из базы — хабаровские (date('c')/миграция 016);
      наивные старые строки считает UTC. Всегда показываем по Хабаровску,
@@ -323,31 +520,48 @@ const TYPE_BADGE: Record<string, string> = {
   pdf_open: "bg-orange-100 text-orange-800",
 };
 
-/** Строка события таймлайна (общая для «Визита» и «Карточки посетителя»). */
-function EventItem({ ev }: { ev: TimelineEvent }) {
+/** Строка события таймлайна (общая для «Визита» и «Карточки посетителя»).
+ *  Task 171: сырой дамп meta («tag: button · text: …») заменён человеко­
+ *  читаемым текстом («Клик по кнопке „Каталог“»), у клика-ссылки цель —
+ *  отдельной моно-строкой; добавление в корзину подсвечено зелёным.
+ *  clock=true — «ЧЧ:ММ:СС» (карточка визита), иначе «ДД.ММ, ЧЧ:ММ»
+ *  (карточка посетителя, где визиты растянуты по дням). */
+function EventItem({ ev, clock = false }: { ev: TimelineEvent; clock?: boolean }) {
+  const text = eventText(ev);
+  const href = ev.type === "click" ? String(ev.meta?.href ?? "") : "";
+  const isCart = ev.type === "cart_add";
   return (
-    <li className="flex items-start gap-2 rounded-lg bg-[var(--color-bg-soft)] px-3 py-2 text-[13px]">
+    <li
+      className={`flex items-start gap-2 rounded-lg px-3 py-1.5 text-[13px] ${
+        isCart
+          ? "border border-[var(--color-order-border)] bg-[var(--color-order-soft)]"
+          : "bg-[var(--color-bg-soft)]"
+      }`}
+    >
       <span
         className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium ${
-          TYPE_BADGE[ev.type] ?? "bg-gray-100 text-gray-700"
+          isCart ? "bg-green-600 text-white" : TYPE_BADGE[ev.type] ?? "bg-gray-100 text-gray-700"
         }`}
       >
         {EVENT_LABELS[ev.type] ?? ev.type}
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-[var(--color-body)]">
-          {ev.path}
-          {ev.gift_name ? ` · ${ev.gift_name}` : ""}
+        <span
+          className={`block truncate ${
+            isCart ? "font-medium text-[var(--color-heading)]" : "text-[var(--color-body)]"
+          }`}
+        >
+          {text}
         </span>
-        {ev.meta && Object.keys(ev.meta).length > 0 && (
-          <span className="block truncate text-[11px] text-[var(--color-muted)]">
-            {Object.entries(ev.meta)
-              .map(([k, v]) => `${k}: ${String(v).slice(0, 60)}`)
-              .join(" · ")}
+        {href && href !== ev.path && (
+          <span className="block truncate font-mono text-[11px] text-[var(--color-muted)]" title={href}>
+            {href}
           </span>
         )}
       </span>
-      <span className="shrink-0 text-[11px] text-[var(--color-muted)]">{fmtTime(ev.created_at)}</span>
+      <span className="shrink-0 text-[11px] text-[var(--color-muted)]">
+        {clock ? fmtKhabClock(ev.created_at) : fmtTime(ev.created_at)}
+      </span>
     </li>
   );
 }
@@ -487,6 +701,10 @@ export default function AdminAnalyticsPage() {
   /* Task 170: всего событий в визите и догрузка следующих страниц */
   const [timelineTotal, setTimelineTotal] = useState(0);
   const [timelineLoadingMore, setTimelineLoadingMore] = useState(false);
+  /* Task 171: счётчики по типам ЗА ВЕСЬ визит (stats от бэкенда) —
+     шапка карточки показывает честные «кликов: N», «в корзину: N»,
+     даже когда загружена только первая сотня событий. */
+  const [timelineStats, setTimelineStats] = useState<Record<string, number> | null>(null);
 
   /* Task 162: карточка посетителя — клик по строке «Постоянные посетители» */
   const [visitorCard, setVisitorCard] = useState<VisitorRow | null>(null);
@@ -620,6 +838,20 @@ export default function AdminAnalyticsPage() {
     return () => clearInterval(t);
   }, [load, loadVisitors, timelineSession, visitorCard]);
 
+  /* Task 171: Esc закрывает карточку визита и карточку посетителя —
+     карточки стали главными рабочими инструментами, закрывать их
+     клавишей быстрее, чем тянуться к ✕ в углу. */
+  useEffect(() => {
+    if (!timelineSession && !visitorCard) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setTimelineSession(null);
+      setVisitorCard(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [timelineSession, visitorCard]);
+
   /* Роль — для кнопки очистки */
   useEffect(() => {
     (async () => {
@@ -658,6 +890,7 @@ export default function AdminAnalyticsPage() {
     setTimelineSession(s);
     setTimeline(null);
     setTimelineTotal(0);
+    setTimelineStats(null);
     setTimelineLoading(true);
     try {
       const res = await fetch(
@@ -671,6 +904,7 @@ export default function AdminAnalyticsPage() {
         const json = await res.json();
         setTimeline((json.data?.items ?? []) as TimelineEvent[]);
         setTimelineTotal(Number(json.data?.total ?? 0));
+        setTimelineStats((json.data?.stats ?? null) as Record<string, number> | null);
       } else {
         setTimeline([]);
       }
@@ -695,6 +929,8 @@ export default function AdminAnalyticsPage() {
         const more = (json.data?.items ?? []) as TimelineEvent[];
         setTimeline([...timeline, ...more]);
         setTimelineTotal(Number(json.data?.total ?? timelineTotal));
+        /* Task 171: stats отдаются каждым ответом — освежаем на всякий случай */
+        setTimelineStats((json.data?.stats ?? timelineStats) as Record<string, number> | null);
       }
     } catch {
       /* тихо: следующая попытка по кнопке */
@@ -814,6 +1050,20 @@ export default function AdminAnalyticsPage() {
   }
 
   const p = summary?.period;
+
+  /* ═══ Task 171: данные карточки визита (считаем до рендера модалки) ═══ */
+  const visitSteps = timeline ? groupVisitSteps(timeline) : [];
+  const tStats: Record<string, number> = timelineStats ?? {};
+  const tGiftNames = timeline ? giftNamesOf(timeline) : new Map<string, string>();
+  const timelineFullyLoaded = timeline != null && timeline.length >= timelineTotal;
+  const timelineTotalSec = timelineSession
+    ? (() => {
+        const a = parseStamp(timelineSession.first_seen);
+        const b = parseStamp(timelineSession.last_seen);
+        if (Number.isNaN(a.getTime()) || Number.isNaN(b.getTime())) return null;
+        return Math.max(0, Math.round((b.getTime() - a.getTime()) / 1000));
+      })()
+    : null;
 
   return (
     <div data-testid="analytics-page" className="space-y-6">
@@ -1742,7 +1992,8 @@ export default function AdminAnalyticsPage() {
         )}
       </section>
 
-      {/* Таймлайн визита (модалка) */}
+      {/* Task 171: карточка визита (модалка) — шапка с понятными цифрами,
+          источник/устройство по-человечески, ход визита ШАГАМИ по страницам. */}
       {timelineSession && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
@@ -1751,13 +2002,14 @@ export default function AdminAnalyticsPage() {
         >
           <div
             data-testid="analytics-timeline"
-            className="max-h-[80vh] w-full max-w-2xl overflow-y-auto rounded-[14px] bg-[var(--color-card)] p-4 shadow-2xl"
+            className="max-h-[85vh] w-full max-w-3xl overflow-y-auto rounded-[14px] bg-[var(--color-card)] p-4 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
             role="dialog"
             aria-modal="true"
           >
+            {/* Шапка: кто, статус, чем визит закончился */}
             <div className="mb-3 flex items-start justify-between gap-3">
-              <div>
+              <div className="min-w-0">
                 <h3 className="text-[15px] font-semibold text-[var(--color-heading)]">
                   Визит · {timelineSession.ip_mask || "IP скрыт"}
                   {(timelineSession.orders ?? 0) > 0 && (
@@ -1769,28 +2021,130 @@ export default function AdminAnalyticsPage() {
                       Заказ: {timelineSession.orders}
                     </span>
                   )}
+                  {timelineSession.blocked === 1 ? (
+                    <span className="ml-2 rounded-full bg-red-100 px-2 py-0.5 align-middle text-xs font-medium text-red-700">
+                      Заблокирован
+                    </span>
+                  ) : timelineSession.is_bot === 1 ? (
+                    <span
+                      className="ml-2 rounded-full bg-purple-100 px-2 py-0.5 align-middle text-xs font-medium text-purple-800"
+                      title={timelineSession.bot_reason}
+                    >
+                      Бот
+                      {timelineSession.bot_reason === "behavior"
+                        ? " (поведение)"
+                        : timelineSession.bot_reason.startsWith("fp:")
+                          ? " (отпечаток)"
+                          : ""}
+                    </span>
+                  ) : (timelineSession.bot_score ?? 0) >= SUSPICION_THRESHOLD ? (
+                    <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 align-middle text-xs font-medium text-amber-800">
+                      Подозрение {timelineSession.bot_score}
+                    </span>
+                  ) : (
+                    <span className="ml-2 rounded-full bg-green-100 px-2 py-0.5 align-middle text-xs font-medium text-green-800">
+                      Человек
+                    </span>
+                  )}
+                  {timelineSession.vid && (
+                    <span
+                      className="ml-2 rounded-full bg-sky-100 px-2 py-0.5 align-middle text-xs font-medium text-sky-800"
+                      title="Заходил с того же браузера и раньше (кука lk_vid)"
+                    >
+                      постоянный посетитель
+                    </span>
+                  )}
                 </h3>
-                <p className="mt-0.5 text-xs text-[var(--color-muted)]">
-                  {fmtTime(timelineSession.first_seen)} → {fmtTime(timelineSession.last_seen)} ·
-                  страниц: {timelineSession.views} · событий: {timelineSession.events} ·{" "}
-                  {timelineSession.is_bot === 1
-                    ? `бот${timelineSession.bot_reason ? ` (${timelineSession.bot_reason})` : ""}`
-                    : (timelineSession.bot_score ?? 0) >= SUSPICION_THRESHOLD
-                      ? `подозрение (${timelineSession.bot_score})`
-                      : "человек"}
-                </p>
-                {timelineSession.user_agent && (
-                  <p className="mt-1 max-w-xl break-all text-[11px] text-[var(--color-muted)]">
-                    {timelineSession.user_agent}
-                  </p>
-                )}
+                {/* Цифры визита: длительность + честные счётчики за ВЕСЬ визит */}
+                <div
+                  className="mt-2 flex flex-wrap items-center gap-1.5 text-xs"
+                  data-testid="analytics-timeline-stats"
+                >
+                  <span className="rounded-full bg-[var(--color-bg-soft)] px-2 py-0.5 text-[var(--color-body)]">
+                    {fmtTime(timelineSession.first_seen)} → {fmtTime(timelineSession.last_seen)}
+                    {timelineTotalSec != null ? ` · ${fmtDur(timelineTotalSec)}` : ""}
+                  </span>
+                  <span className="rounded-full bg-[var(--color-bg-soft)] px-2 py-0.5 text-[var(--color-body)]">
+                    страниц: {timelineSession.views}
+                  </span>
+                  <span className="rounded-full bg-[var(--color-bg-soft)] px-2 py-0.5 text-[var(--color-body)]">
+                    событий: {fmtNum(timelineTotal || timelineSession.events)}
+                  </span>
+                  {(tStats.click ?? 0) > 0 && (
+                    <span className="rounded-full bg-amber-100 px-2 py-0.5 text-amber-800">
+                      кликов: {fmtNum(tStats.click)}
+                    </span>
+                  )}
+                  {(tStats.gift_view ?? 0) > 0 && (
+                    <span className="rounded-full bg-fuchsia-100 px-2 py-0.5 text-fuchsia-800">
+                      подарков смотрел: {fmtNum(tStats.gift_view)}
+                    </span>
+                  )}
+                  {(tStats.cart_add ?? 0) > 0 && (
+                    <span className="rounded-full bg-green-600 px-2 py-0.5 font-medium text-white">
+                      в корзину: {fmtNum(tStats.cart_add)}
+                    </span>
+                  )}
+                  {(tStats.contact_click ?? 0) > 0 && (
+                    <span className="rounded-full bg-indigo-100 px-2 py-0.5 text-indigo-800">
+                      контакты: {fmtNum(tStats.contact_click)}
+                    </span>
+                  )}
+                </div>
+                {/* Откуда пришёл и на чём сидит */}
+                <dl className="mt-2 grid grid-cols-1 gap-x-4 gap-y-1 text-[13px] sm:grid-cols-2">
+                  <div>
+                    <dt className="text-[11px] uppercase tracking-wide text-[var(--color-muted)]">
+                      Источник
+                    </dt>
+                    <dd className="break-all text-[var(--color-body)]">
+                      {timelineSession.referrer ? (
+                        <a
+                          href={timelineSession.referrer}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="underline decoration-dotted"
+                          title={timelineSession.referrer}
+                        >
+                          {hostOf(timelineSession.referrer) || timelineSession.referrer}
+                        </a>
+                      ) : (
+                        <span className="text-[var(--color-muted)]">Прямой заход</span>
+                      )}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-[11px] uppercase tracking-wide text-[var(--color-muted)]">
+                      Начал со страницы
+                    </dt>
+                    <dd className="text-[var(--color-body)]" title={timelineSession.landing}>
+                      {timelineSession.landing
+                        ? pageTitleOf(timelineSession.landing, tGiftNames)
+                        : "—"}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-[11px] uppercase tracking-wide text-[var(--color-muted)]">
+                      Устройство
+                    </dt>
+                    <dd className="break-all text-[var(--color-body)]">
+                      {parseUa(timelineSession.user_agent) || "—"}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-[11px] uppercase tracking-wide text-[var(--color-muted)]">
+                      Экран
+                    </dt>
+                    <dd className="text-[var(--color-body)]">{timelineSession.screen || "—"}</dd>
+                  </div>
+                </dl>
                 {(() => {
                   const fp = parseFp(timelineSession.fp);
                   if (!fp) return null;
                   return (
                     <p
                       data-testid="analytics-fp"
-                      className="mt-1 rounded-lg bg-[var(--color-bg-soft)] px-2 py-1 text-[11px] text-[var(--color-muted)]"
+                      className="mt-2 rounded-lg bg-[var(--color-bg-soft)] px-2 py-1 text-[11px] text-[var(--color-muted)]"
                     >
                       Отпечаток: webdriver: {fp.wd === 1 ? "да" : "нет"} · Chrome-объект:{" "}
                       {fp.chrome === 1 ? "есть" : "нет"} · плагинов: {fp.plugins} · языков:{" "}
@@ -1802,6 +2156,16 @@ export default function AdminAnalyticsPage() {
                     </p>
                   );
                 })()}
+                {timelineSession.user_agent && (
+                  <details className="mt-1">
+                    <summary className="cursor-pointer text-[11px] text-[var(--color-muted)] hover:underline">
+                      Показать User-Agent целиком
+                    </summary>
+                    <p className="mt-1 break-all text-[11px] text-[var(--color-muted)]">
+                      {timelineSession.user_agent}
+                    </p>
+                  </details>
+                )}
               </div>
               <button
                 type="button"
@@ -1812,6 +2176,11 @@ export default function AdminAnalyticsPage() {
                 ✕
               </button>
             </div>
+
+            {/* Ход визита: шаги по страницам — клики внутри своего шага */}
+            <h4 className="mb-2 text-[13px] font-semibold text-[var(--color-heading)]">
+              Ход визита
+            </h4>
             {timelineLoading && (
               <p className="animate-pulse text-sm text-[var(--color-muted)]">Загружаем…</p>
             )}
@@ -1820,11 +2189,69 @@ export default function AdminAnalyticsPage() {
             )}
             {timeline && timeline.length > 0 && (
               <>
-                <ol className="space-y-1.5">
-                  {timeline.map((ev, i) => (
-                    <EventItem key={i} ev={ev} />
-                  ))}
-                </ol>
+                {/* Валидное вложение: каждый шаг — свой <ol> c одним «li»
+                    (pageview-событие) и вложенным списком действий; события
+                    до первого маршрута — блок с заголовком-«div». Итого
+                    «li» ровно по одному на каждое событие визита. */}
+                <div className="space-y-2">
+                  {visitSteps.map((st, i) =>
+                    st.header ? (
+                      <ol key={i} className="space-y-1.5">
+                        <li className="rounded-[10px] border border-[var(--color-border)] p-2.5">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--color-primary)] text-[11px] font-semibold text-white">
+                              {i + 1}
+                            </span>
+                            <span
+                              className="min-w-0 flex-1 truncate text-[13px] font-semibold text-[var(--color-heading)]"
+                              title={st.path}
+                            >
+                              {st.title}
+                            </span>
+                            {(() => {
+                              const dur = stepDuration(
+                                st,
+                                i,
+                                visitSteps,
+                                timelineFullyLoaded,
+                                timelineSession.last_seen,
+                              );
+                              return dur != null ? (
+                                <span className="shrink-0 rounded-full bg-[var(--color-bg-soft)] px-2 py-0.5 text-[11px] text-[var(--color-muted)]">
+                                  {fmtDur(dur)}
+                                </span>
+                              ) : null;
+                            })()}
+                            <span className="shrink-0 text-[11px] text-[var(--color-muted)]">
+                              {fmtKhabClock(st.header.created_at)}
+                            </span>
+                          </div>
+                          {st.events.length > 0 && (
+                            <ul className="mt-1.5 space-y-1">
+                              {st.events.map((ev, j) => (
+                                <EventItem key={j} ev={ev} clock />
+                              ))}
+                            </ul>
+                          )}
+                        </li>
+                      </ol>
+                    ) : (
+                      <div
+                        key={i}
+                        className="rounded-[10px] border border-dashed border-[var(--color-border)] p-2.5"
+                      >
+                        <p className="mb-1 text-[11px] text-[var(--color-muted)]">
+                          Начало визита (до первого маршрута)
+                        </p>
+                        <ul className="space-y-1">
+                          {st.events.map((ev, j) => (
+                            <EventItem key={j} ev={ev} clock />
+                          ))}
+                        </ul>
+                      </div>
+                    ),
+                  )}
+                </div>
                 {/* Task 170: длинные визиты не обрезаются — догрузка по 100 */}
                 {timeline.length < timelineTotal && (
                   <div className="mt-3 text-center">
