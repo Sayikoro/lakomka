@@ -571,6 +571,81 @@ function uniqOf(values: (string | null | undefined)[]): string[] {
   return Array.from(new Set(values.map((v) => (v ?? "").trim()).filter((v) => v !== "")));
 }
 
+/** Task 172: ход визита ПО ШАГАМ — общий вид для «🧭 Визит» и карточки
+ *  постоянного посетителя (просьба владельца «эту же карточку примени на
+ *  кнопке в посетителях», «блок с кликами — путаюсь»): каждый pageview
+ *  открывает нумерованный шаг с названием страницы и длительностью,
+ *  клики/корзина/скролл ложатся внутрь своего шага. Ровно один «li» на
+ *  событие (инвариант task171 сохранён). clock — вид времени EventItem. */
+function VisitStepsView({
+  events,
+  lastSeen,
+  fullyLoaded,
+  clock,
+}: {
+  events: TimelineEvent[];
+  lastSeen: string | null;
+  fullyLoaded: boolean;
+  clock: boolean;
+}) {
+  const steps = groupVisitSteps(events);
+  return (
+    <div className="space-y-2">
+      {steps.map((st, i) =>
+        st.header ? (
+          <ol key={i} className="space-y-1.5">
+            <li className="rounded-[10px] border border-[var(--color-border)] p-2.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--color-primary)] text-[11px] font-semibold text-white">
+                  {i + 1}
+                </span>
+                <span
+                  className="min-w-0 flex-1 truncate text-[13px] font-semibold text-[var(--color-heading)]"
+                  title={st.path}
+                >
+                  {st.title}
+                </span>
+                {(() => {
+                  const dur = stepDuration(st, i, steps, fullyLoaded, lastSeen);
+                  return dur != null ? (
+                    <span className="shrink-0 rounded-full bg-[var(--color-bg-soft)] px-2 py-0.5 text-[11px] text-[var(--color-muted)]">
+                      {fmtDur(dur)}
+                    </span>
+                  ) : null;
+                })()}
+                <span className="shrink-0 text-[11px] text-[var(--color-muted)]">
+                  {fmtKhabClock(st.header.created_at)}
+                </span>
+              </div>
+              {st.events.length > 0 && (
+                <ul className="mt-1.5 space-y-1">
+                  {st.events.map((ev, j) => (
+                    <EventItem key={j} ev={ev} clock={clock} />
+                  ))}
+                </ul>
+              )}
+            </li>
+          </ol>
+        ) : (
+          <div
+            key={i}
+            className="rounded-[10px] border border-dashed border-[var(--color-border)] p-2.5"
+          >
+            <p className="mb-1 text-[11px] text-[var(--color-muted)]">
+              Начало визита (до первого маршрута)
+            </p>
+            <ul className="space-y-1">
+              {st.events.map((ev, j) => (
+                <EventItem key={j} ev={ev} clock={clock} />
+              ))}
+            </ul>
+          </div>
+        ),
+      )}
+    </div>
+  );
+}
+
 /**
  * Task 170: футер серверной пагинации таблицы — «Показано X–Y из Z»,
  * выбор количества строк (20/50/100) и переключение страниц.
@@ -1052,7 +1127,6 @@ export default function AdminAnalyticsPage() {
   const p = summary?.period;
 
   /* ═══ Task 171: данные карточки визита (считаем до рендера модалки) ═══ */
-  const visitSteps = timeline ? groupVisitSteps(timeline) : [];
   const tStats: Record<string, number> = timelineStats ?? {};
   const tGiftNames = timeline ? giftNamesOf(timeline) : new Map<string, string>();
   const timelineFullyLoaded = timeline != null && timeline.length >= timelineTotal;
@@ -2193,65 +2267,12 @@ export default function AdminAnalyticsPage() {
                     (pageview-событие) и вложенным списком действий; события
                     до первого маршрута — блок с заголовком-«div». Итого
                     «li» ровно по одному на каждое событие визита. */}
-                <div className="space-y-2">
-                  {visitSteps.map((st, i) =>
-                    st.header ? (
-                      <ol key={i} className="space-y-1.5">
-                        <li className="rounded-[10px] border border-[var(--color-border)] p-2.5">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--color-primary)] text-[11px] font-semibold text-white">
-                              {i + 1}
-                            </span>
-                            <span
-                              className="min-w-0 flex-1 truncate text-[13px] font-semibold text-[var(--color-heading)]"
-                              title={st.path}
-                            >
-                              {st.title}
-                            </span>
-                            {(() => {
-                              const dur = stepDuration(
-                                st,
-                                i,
-                                visitSteps,
-                                timelineFullyLoaded,
-                                timelineSession.last_seen,
-                              );
-                              return dur != null ? (
-                                <span className="shrink-0 rounded-full bg-[var(--color-bg-soft)] px-2 py-0.5 text-[11px] text-[var(--color-muted)]">
-                                  {fmtDur(dur)}
-                                </span>
-                              ) : null;
-                            })()}
-                            <span className="shrink-0 text-[11px] text-[var(--color-muted)]">
-                              {fmtKhabClock(st.header.created_at)}
-                            </span>
-                          </div>
-                          {st.events.length > 0 && (
-                            <ul className="mt-1.5 space-y-1">
-                              {st.events.map((ev, j) => (
-                                <EventItem key={j} ev={ev} clock />
-                              ))}
-                            </ul>
-                          )}
-                        </li>
-                      </ol>
-                    ) : (
-                      <div
-                        key={i}
-                        className="rounded-[10px] border border-dashed border-[var(--color-border)] p-2.5"
-                      >
-                        <p className="mb-1 text-[11px] text-[var(--color-muted)]">
-                          Начало визита (до первого маршрута)
-                        </p>
-                        <ul className="space-y-1">
-                          {st.events.map((ev, j) => (
-                            <EventItem key={j} ev={ev} clock />
-                          ))}
-                        </ul>
-                      </div>
-                    ),
-                  )}
-                </div>
+                <VisitStepsView
+                  events={timeline}
+                  lastSeen={timelineSession.last_seen}
+                  fullyLoaded={timelineFullyLoaded}
+                  clock
+                />
                 {/* Task 170: длинные визиты не обрезаются — догрузка по 100 */}
                 {timeline.length < timelineTotal && (
                   <div className="mt-3 text-center">
@@ -2569,7 +2590,13 @@ export default function AdminAnalyticsPage() {
                     <ul className="mt-2 space-y-1" data-testid="analytics-visitor-card-pages">
                       {visitorDetail.pages.slice(0, 10).map((p) => (
                         <li key={p.path} className="flex items-center justify-between gap-3 text-[13px]">
-                          <span className="min-w-0 truncate text-[var(--color-body)]">{p.path}</span>
+                          {/* Task 172: название страницы по-русски (как в «Ходе визита»), сырой путь — в title */}
+                          <span
+                            className="min-w-0 truncate text-[var(--color-body)]"
+                            title={p.path}
+                          >
+                            {pageTitleOf(p.path, giftNamesOf(visitorDetail.timeline))}
+                          </span>
                           <span className="shrink-0 text-[11px] text-[var(--color-muted)]">
                             {fmtNum(p.views)} раз в {fmtNum(p.visits)}{" "}
                             {p.visits === 1 ? "визите" : "визитах"}
@@ -2607,8 +2634,12 @@ export default function AdminAnalyticsPage() {
                               <span className="text-[var(--color-muted)]">
                                 {fmtTime(s.first_seen)} → {fmtTime(s.last_seen)}
                               </span>
-                              <span className="text-[var(--color-muted)]">
-                                заходил на <span className="font-mono">{s.landing || "—"}</span>
+                              <span
+                                className="text-[var(--color-muted)]"
+                                title={s.landing || undefined}
+                              >
+                                заходил на{" "}
+                                {s.landing ? pageTitleOf(s.landing, giftNamesOf(evs)) : "—"}
                               </span>
                               <span className="text-[var(--color-muted)]">
                                 страниц: {s.views} · событий: {s.events}
@@ -2640,11 +2671,15 @@ export default function AdminAnalyticsPage() {
                                 Событий не записано.
                               </p>
                             ) : (
-                              <ol className="space-y-1.5">
-                                {evs.map((ev, i) => (
-                                  <EventItem key={i} ev={ev} />
-                                ))}
-                              </ol>
+                              /* Task 172: тот же «Ход визита» по шагам, что и в
+                                 карточке «🧭 Визит», — блок с кликами стал
+                                 наглядным (просьба владельца) */
+                              <VisitStepsView
+                                events={evs}
+                                lastSeen={s.last_seen}
+                                fullyLoaded={evs.length >= s.events}
+                                clock={false}
+                              />
                             )}
                           </div>
                         );
