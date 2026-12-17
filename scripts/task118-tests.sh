@@ -47,7 +47,7 @@ rg -q "SystemFiles" "$ROOT/backend/public/index.php" && ok "index.php подкл
 rg -q "DEFAULT_FLAKE_SVG" "$ROOT/src/lib/snow.ts" && ok "snow.ts: SVG снежинки вшит в код" || bad "нет DEFAULT_FLAKE_SVG"
 rg -q "DEFAULT_FLAKE_SVG" "$ROOT/src/components/home/Snowfall.tsx" && ok "Snowfall: использует вшитую снежинку" || bad "Snowfall без DEFAULT_FLAKE_SVG"
 grep -q "/uploads/snowflake/snowflake.svg" "$ROOT/src/components/home/Snowfall.tsx" && bad "Snowfall всё ещё зависит от /uploads/snowflake" || ok "Snowfall не зависит от /uploads (нет сетевого дефолта)"
-rg -q "DEFAULT_FLAKE_DATA" "$ROOT/src/components/admin/SettingsForm.tsx" && ok "SettingsForm: превью снежинки на data-URI" || bad "SettingsForm без DEFAULT_FLAKE_DATA"
+rg -q "DEFAULT_FLAKE_DATA" "$ROOT/src/components/admin/ShopSettingsForm.tsx" && ok "ShopSettingsForm (Витрина, Task 175): превью снежинки на data-URI" || bad "ShopSettingsForm без DEFAULT_FLAKE_DATA"
 
 # маркеры: копии в пакете обновления
 N=$(find "$ROOT/backend/assets/system-uploads" -type f 2>/dev/null | wc -l)

@@ -223,7 +223,7 @@ export function ApiConnectionBanner() {
           type="button"
           onClick={() => void probe()}
           disabled={checking}
-          className="rounded-full bg-white px-3 py-1 text-xs font-semibold text-red-700 hover:bg-red-50 disabled:opacity-60"
+          className="rounded-full bg-[var(--color-card)] px-3 py-1 text-xs font-semibold text-red-700 hover:bg-[var(--color-bg-soft)] disabled:opacity-60"
         >
           {checking ? "Проверяем…" : "Проверить сейчас"}
         </button>

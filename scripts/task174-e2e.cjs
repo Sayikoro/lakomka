@@ -139,7 +139,7 @@ const bad = (s) => { FAIL++; console.log("  FAIL " + s); };
   login.status === 200 ? ok("логин админа на стенде") : bad(`логин не удался (${login.status})`);
   await page.goto(BASE + "/admin/settings", { waitUntil: "load", timeout: 30000 });
   await page.waitForTimeout(1200);
-  if (!(await page.locator('[data-testid="popup-effect-section"]').count())) {
+  if (!(await page.locator('[data-testid="tab-shop"]').count())) {
     // редирект на логин — входим через форму и возвращаемся
     await page.goto(BASE + "/admin/login", { waitUntil: "load" });
     await page.fill('input[type="email"]', ADMIN_LOGIN);
@@ -148,6 +148,11 @@ const bad = (s) => { FAIL++; console.log("  FAIL " + s); };
     await page.waitForTimeout(1200);
     await page.goto(BASE + "/admin/settings", { waitUntil: "load" });
     await page.waitForTimeout(1200);
+  }
+  // Task 175: секция «Появление попапов» переехала во вкладку «Витрина»
+  if (!(await page.locator('[data-testid="popup-effect-section"]').count())) {
+    await page.click('[data-testid="tab-shop"]');
+    await page.waitForTimeout(400);
   }
   const section = await page.locator('[data-testid="popup-effect-section"]').count();
   section === 1 ? ok("секция «Появление попапов» в настройках") : bad("секции нет");

@@ -22,7 +22,8 @@ if npx tsc --noEmit >/tmp/t174-tsc.log 2>&1; then ok "tsc --noEmit чист"; el
 if npx eslint src/lib/popup-fx.ts src/lib/settings.ts src/components/ui/PopupFx.tsx \
   src/components/ui/Modal.tsx src/components/pdf/PdfViewerModal.tsx \
   src/components/layout/Footer.tsx src/app/layout.tsx "src/app/(shop)/layout.tsx" \
-  src/app/admin/settings/page.tsx src/components/admin/SettingsForm.tsx >/tmp/t174-eslint.log 2>&1; then
+  src/app/admin/settings/page.tsx src/components/admin/ShopSettingsForm.tsx \
+  src/components/admin/settings-shared.tsx >/tmp/t174-eslint.log 2>&1; then
   ok "eslint изменённых файлов чист"; else bad "eslint: $(tail -3 /tmp/t174-eslint.log)"; fi
 if "$PHP" -l backend/src/Controllers/AdminSettingsController.php >/dev/null 2>&1; then
   ok "php -l AdminSettingsController"; else bad "php -l провален"; fi
@@ -68,7 +69,8 @@ grep -q 'href="https://shabanoff.me/"' "$F" \
   || bad "ссылка shabanoff.me не на месте"
 
 echo "── 5. Админка: радио-выбор ОДНОГО эффекта ──"
-SF="$ROOT/src/components/admin/SettingsForm.tsx"
+# Task 175: секция переехала из SettingsForm во вкладку «Витрина» (ShopSettingsForm)
+SF="$ROOT/src/components/admin/ShopSettingsForm.tsx"
 grep -q 'POPUP_FX_OPTIONS.map' "$SF" \
   && grep -q 'type="radio"' "$SF" && grep -q 'name="popup_effect"' "$SF" \
   && ok "радио-список (включён ТОЛЬКО один эффект — по конструкции)" \

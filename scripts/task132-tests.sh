@@ -46,13 +46,13 @@ rg -q 'renderPdfImagePage' "$ROOT/backend/src/Controllers/AdminProductsControlle
   && ok "pdf: рендер страниц-обложек" || bad "нет renderPdfImagePage"
 rg -q 'pdfSettingFile' "$ROOT/backend/src/Controllers/AdminProductsController.php" \
   && ok "pdf: pdfSettingFile (realpath-контейнер)" || bad "нет pdfSettingFile"
-rg -q 'uploadPdfPageImage' "$ROOT/src/components/admin/SettingsForm.tsx" \
-  && ok "UI: uploadPdfPageImage в SettingsForm" || bad "нет uploadPdfPageImage"
-rg -q 'admin/uploads/pdf-page' "$ROOT/src/components/admin/SettingsForm.tsx" \
-  && ok "UI: бьёт в /admin/uploads/pdf-page" || bad "нет вызова API загрузки"
-rg -qF 'PDF по подаркам' "$ROOT/src/components/admin/SettingsForm.tsx" \
+rg -q 'upload\("pdf-page"' "$ROOT/src/components/admin/ShopSettingsForm.tsx" \
+  && ok "UI (Витрина, Task 175): форма вызывает загрузчик pdf-page" || bad "нет вызова загрузки"
+rg -q 'admin/uploads/\$\{kind\}' "$ROOT/src/components/admin/settings-shared.tsx" \
+  && ok "shared-загрузчик бьёт в /admin/uploads/{hero|snowflake|pdf-page}" || bad "нет вызова API загрузки"
+rg -qF 'PDF по подаркам' "$ROOT/src/components/admin/ShopSettingsForm.tsx" \
   && ok "UI: блок «PDF по подаркам»" || bad "нет блока"
-rg -q 'pdf_cover_first: form.pdf_cover_first.trim()' "$ROOT/src/components/admin/SettingsForm.tsx" \
+rg -q 'pdf_cover_first: form.pdf_cover_first.trim()' "$ROOT/src/components/admin/ShopSettingsForm.tsx" \
   && ok "UI: обложки уходят в сохранение настроек" || bad "нет полей в save"
 rg -q 'pdf_cover_first: string' "$ROOT/src/app/admin/settings/page.tsx" \
   && ok "UI: тип AdminSettings дополнен" || bad "нет поля в типе"

@@ -195,7 +195,7 @@ export function AccountSecurity({ onStatusChange }: { onStatusChange?: () => voi
             1. Отсканируйте QR-код приложением-аутентификатором (Google
             Authenticator, Яндекс.Ключ, 1Password…):
           </p>
-          <div className="flex justify-center rounded-xl bg-white p-3">
+          <div className="flex justify-center rounded-xl bg-[var(--color-card)] p-3">
             <QrCode value={otpauth} size={192} />
           </div>
           <details className="rounded-lg border border-[var(--color-border)] p-2">

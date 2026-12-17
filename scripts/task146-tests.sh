@@ -36,8 +36,8 @@ grep -q 'data-testid="files-tab-gallery"' src/app/admin/files/page.tsx \
   && ok "вкладка «Галерея» на странице «Файлы»" || bad "нет вкладки Галерея"
 grep -q 'data-testid="gallery-copy"' src/components/admin/GalleryManager.tsx \
   && ok "кнопка копирования шорткода" || bad "нет копирования шорткода"
-grep -q 'brands_gallery' src/components/admin/SettingsForm.tsx \
-  && ok "поле шорткода в Настройках (блок фабрик)" || bad "нет поля в Настройках"
+grep -q 'brands_gallery' src/components/admin/ShopSettingsForm.tsx \
+  && ok "поле шорткода в Настройках → вкладка «Витрина» (Task 175)" || bad "нет поля в Настройках"
 grep -q 'fetchGalleryLive' src/components/home/BrandLogos.tsx \
   && ok "BrandLogos обновляется с живого API" || bad "BrandLogos без живого обновления"
 
