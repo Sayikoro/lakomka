@@ -119,11 +119,13 @@ const bad = (s) => { FAIL++; console.log("  FAIL " + s); };
     ? ok("фон попапа мягко проявляется (lk-pop-fade-bg)")
     : bad("фон не анимируется: " + JSON.stringify(backdrop));
   await page.evaluate(() => {
-    const x = document.querySelector('[role="dialog"] button[aria-label="Закрыть"]');
+    const x = document.querySelector('[role="dialog"].lk-pop-panel button[aria-label="Закрыть"]');
     if (x) x.click();
   });
   await page.waitForTimeout(120);
-  (await page.locator('[role="dialog"]').count()) === 0
+  /* страница содержит и другие role=dialog (корзина-шторка смонтирована всегда,
+     Task 141) — проверяем именно панель ui/Modal с lk-pop-panel */
+  (await page.locator('[role="dialog"].lk-pop-panel').count()) === 0
     ? ok("попап закрывается крестиком")
     : bad("попап не закрылся");
 
@@ -167,7 +169,7 @@ const bad = (s) => { FAIL++; console.log("  FAIL " + s); };
     ? ok("превью «Желе» анимируется lk-pop-jelly прямо в форме (live=false)")
     : bad("превью jelly не анимируется: " + JSON.stringify(preview));
   await page.evaluate(() => {
-    const x = document.querySelector('[role="dialog"] button[aria-label="Закрыть"]');
+    const x = document.querySelector('[role="dialog"].lk-pop-panel button[aria-label="Закрыть"]');
     if (x) x.click();
   });
   // «Без анимации» — превью без анимации
@@ -179,7 +181,7 @@ const bad = (s) => { FAIL++; console.log("  FAIL " + s); };
     ? ok("превью «Без анимации» — окно появляется мгновенно")
     : bad("у none всё ещё анимация: " + JSON.stringify(previewNone));
   await page.evaluate(() => {
-    const x = document.querySelector('[role="dialog"] button[aria-label="Закрыть"]');
+    const x = document.querySelector('[role="dialog"].lk-pop-panel button[aria-label="Закрыть"]');
     if (x) x.click();
   });
   await page.click('[data-testid="popup-effect-gum"]');
