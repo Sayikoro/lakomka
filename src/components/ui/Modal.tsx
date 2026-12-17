@@ -31,13 +31,16 @@ export function Modal({ open, onClose, title, children, testId }: Props) {
   // (z-10 обёртка контента, isolate и т.п.) — иначе соседние блоки лягут поверх
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-black/50" onClick={onClose} aria-hidden />
+      {/* Task 174: lk-pop-backdrop — фон мягко проявляется под любым активным эффектом */}
+      <div className="lk-pop-backdrop absolute inset-0 bg-black/50" onClick={onClose} aria-hidden />
+      {/* Task 174: lk-pop-panel — на панель ложится выбранный в админке эффект
+          появления (класс fx-pop-<key> на <html>, анимации в globals.css) */}
       <div
         role="dialog"
         aria-modal="true"
         aria-label={title}
         data-testid={testId}
-        className="relative w-full max-w-lg rounded-[var(--radius-card)] bg-white p-6 shadow-xl"
+        className="lk-pop-panel relative w-full max-w-lg rounded-[var(--radius-card)] bg-white p-6 shadow-xl"
       >
         <div className="mb-4 flex items-start justify-between gap-4">
           <h2 className="text-xl font-semibold text-[var(--color-heading)]">{title}</h2>

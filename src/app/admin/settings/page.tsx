@@ -42,6 +42,8 @@ export interface AdminSettings {
      Путь вида /uploads/pdf/…; пусто = страниц нет (сразу карточки подарков). */
   pdf_cover_first: string;
   pdf_cover_last: string;
+  /* Task 174: эффект появления попапов (ОДИН на сайт, радио-выбор в форме) */
+  popup_effect: string;
   /* снегопад */
   snow_enabled: string;
   snow_count: string;
@@ -90,6 +92,8 @@ const DEFAULTS: AdminSettings = {
   backup_interval_days: "3",
   pdf_cover_first: "",
   pdf_cover_last: "",
+  /* Task 174: по умолчанию «Жвачка» — как просил владелец */
+  popup_effect: "gum",
   snow_enabled: "0",
   snow_count: "110",
   snow_count_mobile: "60",

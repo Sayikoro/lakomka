@@ -13,6 +13,7 @@ import { getPublicSettings } from "@/lib/settings";
 import { TextsProvider } from "@/components/texts/TextsProvider";
 import { AiGuard } from "@/components/security/AiGuard";
 import { THEME_NOFLASH_SCRIPT, AdminThemeSync } from "@/components/admin/ThemeToggle";
+import { parsePopupFx, popupFxClass } from "@/lib/popup-fx";
 
 const poppins = Poppins({
   subsets: ["latin"],
@@ -85,7 +86,14 @@ export default async function RootLayout({
   const cfg = await getPublicSettings();
 
   return (
-    <html lang="ru" className={poppins.variable} suppressHydrationWarning>
+    /* Task 174: fx-pop-<эффект> на <html> запекается server-side — CSS-анимация
+       попапов работает без JS; клиентский PopupFx (layout витрины) обновляет
+       класс без пересборки, если эффект сменили в админке */
+    <html
+      lang="ru"
+      className={`${poppins.variable} ${popupFxClass(parsePopupFx(cfg.popup_effect))}`}
+      suppressHydrationWarning
+    >
       <body className="flex min-h-screen flex-col">
         {/* Task 136: бут-сплэш со смешными фразами — ПЕРВЫЙ элемент body,
            запекается в статический HTML и отрисовывается до гидратации,

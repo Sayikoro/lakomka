@@ -78,6 +78,8 @@ class AdminSettingsController
         /* Task 146: блок «логотипы фабрик» — шорткод галереи [gallery слаг].
            Пусто = встроенный набор логотипов. */
         'brands_gallery',
+        /* Task 174: эффект появления попапов — ОДИН на сайт (белый список в update) */
+        'popup_effect',
     ];
 
     /** Ключи, доступные витрине без авторизации */
@@ -100,6 +102,8 @@ class AdminSettingsController
         'quick_view_enabled',
         /* Task 146: шорткод галереи блока фабрик — публичный (витрина) */
         'brands_gallery',
+        /* Task 174: эффект попапов витрине нужен без авторизации */
+        'popup_effect',
     ];
 
     /** Снегопад: значения по умолчанию (как в оригинальном particle-fall: 110 / 0.5 / 31 / #f5f5f5).
@@ -113,6 +117,15 @@ class AdminSettingsController
         'color'   => '#f5f5f5',
         'flake'   => '',
     ];
+
+    /** Task 174: допустимые эффекты появления попапов (ОДИН активный на сайт).
+        Должно совпадать с POPUP_FX_KEYS в src/lib/popup-fx.ts (фронт). */
+    private const POPUP_FX = [
+        'none', 'gum', 'zoom', 'fade', 'slideup', 'flip',
+        'swing', 'elastic', 'jelly', 'roll', 'drop', 'candy',
+    ];
+
+    private const POPUP_FX_DEFAULT = 'gum';
 
     /** Собрать конфиг снегопада из сырых значений settings + клампы */
     private static function snowConfig(array $map): array
@@ -170,6 +183,9 @@ class AdminSettingsController
                 /* Ключа нет в БД (обновление со старой версии) — в админке
                    честно показываем фактическое поведение витрины: видео включено */
                 $out[$k] = '1';
+            } elseif ($k === 'popup_effect' && ($map[$k] ?? '') === '') {
+                /* Task 174: ключа нет в БД — форма показывает дефолт витрины «Жвачка» */
+                $out[$k] = self::POPUP_FX_DEFAULT;
             } elseif ($k === 'notify_admin_email' && ($map[$k] ?? '') === '') {
                 /* Task 121: по умолчанию дубли админу включены */
                 $out[$k] = '1';
@@ -194,7 +210,7 @@ class AdminSettingsController
     public static function publicShow(PDO $pdo): void
     {
         $rows = $pdo->query(
-            "SELECT key, value FROM settings WHERE key IN ('hero_image','hero_slider_enabled','hero_slides','product_card_template','card_video_enabled','ym_id','metrika_code','metrica_embed_url','snow_enabled','snow_count','snow_count_mobile','snow_speed','snow_size','snow_color','snow_flake','newyear_counter_enabled','quick_view_enabled','brands_gallery') OR key LIKE 'text_%'"
+            "SELECT key, value FROM settings WHERE key IN ('hero_image','hero_slider_enabled','hero_slides','product_card_template','card_video_enabled','ym_id','metrika_code','metrica_embed_url','snow_enabled','snow_count','snow_count_mobile','snow_speed','snow_size','snow_color','snow_flake','newyear_counter_enabled','quick_view_enabled','brands_gallery','popup_effect') OR key LIKE 'text_%'"
         )->fetchAll();
         $map = [];
         foreach ($rows as $r) {
@@ -252,6 +268,13 @@ class AdminSettingsController
            (парсит витрина; пусто = встроенный набор логотипов) */
         $brandsGallery = mb_substr(trim((string)($map['brands_gallery'] ?? '')), 0, 300);
 
+        /* Task 174: эффект попапов — строго из белого списка; если ключа нет
+           в БД (обновление со старой версии) или значение битое — «gum» */
+        $popupFx = (string)($map['popup_effect'] ?? self::POPUP_FX_DEFAULT);
+        if (!in_array($popupFx, self::POPUP_FX, true)) {
+            $popupFx = self::POPUP_FX_DEFAULT;
+        }
+
         /* Тексты страниц: ключи text_* отдаются без префикса */
         $texts = [];
         foreach ($map as $k => $v) {
@@ -272,6 +295,7 @@ class AdminSettingsController
             'newyear_counter_enabled' => $newyearCounter,
             'quick_view_enabled'    => $quickView,
             'brands_gallery'        => $brandsGallery,
+            'popup_effect'          => $popupFx,
             'texts'                 => $texts ?: new stdClass(), // пустой объект, не массив
         ]]);
     }
@@ -317,6 +341,13 @@ class AdminSettingsController
         if (isset($data['product_card_template'])
             && !in_array($data['product_card_template'], ['classic', 'new'], true)) {
             jsonResponse(['error' => 'product_card_template: classic | new'], 422);
+        }
+        /* Task 174: эффект появления попапов — ОДИН из белого списка (или none).
+            Множество активных эффектов невозможно по конструкции: одно значение,
+            один класс fx-pop-<key> на <html>. */
+        if (isset($data['popup_effect'])
+            && !in_array((string)$data['popup_effect'], self::POPUP_FX, true)) {
+            jsonResponse(['error' => 'popup_effect: неизвестный эффект (допустимы: ' . implode(', ', self::POPUP_FX) . ')'], 422);
         }
         if (isset($data['hero_slider_enabled'])
             && !in_array((string)$data['hero_slider_enabled'], ['0', '1'], true)) {

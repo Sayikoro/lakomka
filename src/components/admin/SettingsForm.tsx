@@ -5,6 +5,9 @@ import { useRouter } from "next/navigation";
 import type { AdminSettings } from "@/app/admin/settings/page";
 import { DEFAULT_FLAKE_DATA } from "@/lib/snow";
 import { useDirtyGuard } from "./useDirtyGuard";
+import { POPUP_FX_OPTIONS, parsePopupFx } from "@/lib/popup-fx";
+import { Modal } from "@/components/ui/Modal";
+import { PopupFx } from "@/components/ui/PopupFx";
 
 interface Props {
   initial: AdminSettings;
@@ -124,6 +127,10 @@ export function SettingsForm({ initial }: Props) {
   const [uploadingFlake, setUploadingFlake] = useState(false);
   /* Task 132: загрузка обложки/финала генеративного PDF */
   const [uploadingPdfPage, setUploadingPdfPage] = useState(false);
+  /* Task 174: превью выбранного эффекта попапов — открывает ui/Modal с эффектом
+     из ФОРМЫ (до сохранения): PopupFx live=false, чтобы живой refetch не вернул
+     сохранённое значение. */
+  const [fxPreviewOpen, setFxPreviewOpen] = useState(false);
 
   /* Task 168 (п.47): защита несохранённых правок. Форма настроек большая
    * (почта, витрина, снег, метрика) — случайно закрытая вкладка теряла
@@ -305,6 +312,9 @@ export function SettingsForm({ initial }: Props) {
           hero_slides: JSON.stringify(slides.filter((s) => s.url)),
           product_card_template: form.product_card_template || "new",
           card_video_enabled: form.card_video_enabled === "1" ? "1" : "0",
+          /* Task 174: эффект появления попапов — ОДИН на сайт (радио-список выше,
+             бэкенд дополнительно проверяет белый список) */
+          popup_effect: parsePopupFx(form.popup_effect),
           snow_enabled: form.snow_enabled === "1" ? "1" : "0",
           /* Task 141: счётчик «До Нового года» и быстрый просмотр */
           newyear_counter_enabled: form.newyear_counter_enabled === "1" ? "1" : "0",
@@ -895,6 +905,76 @@ export function SettingsForm({ initial }: Props) {
             </p>
           </div>
         </div>
+      </div>
+
+      {/* ── Task 174: появление попапов — ОДИН эффект на сайт (радио) ── */}
+      <div
+        className="space-y-5 rounded-[var(--radius-card)] border border-[var(--color-border)] bg-[var(--color-card)] p-6"
+        data-testid="popup-effect-section"
+      >
+        <h2 className="text-lg font-semibold text-[var(--color-heading)]">
+          Появление попапов
+        </h2>
+        <p className="-mt-2 text-sm text-[var(--color-muted)]">
+          Анимация, с которой всплывают окна на сайте (скидки/доставка/оплата, каталоги PDF).
+          Включён может быть ТОЛЬКО один эффект — отметьте его в списке или выключите совсем.
+        </p>
+        <div className="grid gap-2 sm:grid-cols-2">
+          {POPUP_FX_OPTIONS.map((o) => (
+            <label
+              key={o.key}
+              className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3 transition ${
+                (form.popup_effect || "gum") === o.key
+                  ? "border-[var(--color-primary)] bg-[var(--color-bg-soft)]"
+                  : "border-[var(--color-border)] hover:border-[var(--color-primary)]"
+              }`}
+            >
+              <input
+                type="radio"
+                name="popup_effect"
+                value={o.key}
+                checked={(form.popup_effect || "gum") === o.key}
+                onChange={() => setField("popup_effect", o.key)}
+                className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--color-primary)]"
+                data-testid={`popup-effect-${o.key}`}
+              />
+              <span>
+                <span className="block text-sm font-medium text-[var(--color-heading)]">
+                  {o.name}
+                </span>
+                <span className="block text-xs text-[var(--color-muted)]">{o.hint}</span>
+              </span>
+            </label>
+          ))}
+        </div>
+        <div className="flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            onClick={() => setFxPreviewOpen(true)}
+            className="rounded-[var(--radius-btn)] border-2 border-[var(--color-primary)] px-4 py-1.5 text-sm font-medium text-[var(--color-primary)] transition hover:bg-[var(--color-primary)] hover:text-white"
+          >
+            Показать пример
+          </button>
+          <span className="text-xs text-[var(--color-muted)]">
+            Пример откроется с эффектом из списка — даже если ещё не сохранили.
+          </span>
+        </div>
+        {/* Превью: эффект берётся из формы; live=false — без refetch сохранённого */}
+        <PopupFx effect={parsePopupFx(form.popup_effect || "gum")} live={false} />
+        <Modal
+          open={fxPreviewOpen}
+          onClose={() => setFxPreviewOpen(false)}
+          title="Так всплывут окна на сайте"
+        >
+          <p>
+            Это пример выбранной анимации появления. Если нравится — нажмите «Сохранить»,
+            и все попапы на сайте станут появляться так же.
+          </p>
+          <p className="mt-2 text-xs text-[var(--color-muted)]">
+            Включён может быть только один эффект: выбор в списке — радио, бэкенд тоже
+            принимает одно значение из белого списка.
+          </p>
+        </Modal>
       </div>
 
       {/* ── Task 132: генеративный PDF — обложка и финальная страница ── */}

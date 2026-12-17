@@ -20,7 +20,11 @@ interface Props {
 
 export function PdfViewerModal({ open, onClose, title, url, toolbar }: Props) {
   const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
+  /* Task 174: микротаск вместо прямого setState в теле эффекта
+     (react-hooks/set-state-in-effect; файл менялся — заодно чистим) */
+  useEffect(() => {
+    void Promise.resolve().then(() => setMounted(true));
+  }, []);
 
   useEffect(() => {
     if (!open) return;
@@ -36,7 +40,8 @@ export function PdfViewerModal({ open, onClose, title, url, toolbar }: Props) {
   if (!open || !mounted) return null;
 
   return createPortal(
-    <div className="fixed inset-0 z-[90] flex flex-col bg-[#171412]/95 backdrop-blur-sm">
+    /* Task 174: lk-pop-panel — PDF-вьювер тоже попап, получает выбранный эффект */
+    <div className="lk-pop-panel fixed inset-0 z-[90] flex flex-col bg-[#171412]/95 backdrop-blur-sm">
       {/* Шапка */}
       <div className="flex items-center justify-between gap-3 px-4 py-3 sm:px-6">
         <h2 className="truncate text-[15px] font-semibold text-white sm:text-lg">

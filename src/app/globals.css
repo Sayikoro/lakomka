@@ -799,3 +799,119 @@ textarea,
     box-shadow: none !important;
   }
 }
+
+/* ── Task 174: эффекты появления попапов ──────────────────────────────
+   Один эффект на сайт: класс fx-pop-<key> на <html> (запекается
+   server-side, обновляется клиентским PopupFx без пересборки).
+   Панель любого попапа помечена .lk-pop-panel, фон — .lk-pop-backdrop.
+   Ключей нет в этом списке → панель появляется мгновенно (none). */
+@keyframes lk-pop-fade-bg {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+/* Жвачка: сжимается-тянется и встаёт на место */
+@keyframes lk-pop-gum {
+  0%   { opacity: 0; transform: scale(0.2, 0.6); }
+  35%  { opacity: 1; transform: scale(1.15, 0.72); }
+  55%  { transform: scale(0.85, 1.12); }
+  72%  { transform: scale(1.08, 0.94); }
+  86%  { transform: scale(0.96, 1.03); }
+  100% { opacity: 1; transform: scale(1, 1); }
+}
+/* Приближение */
+@keyframes lk-pop-zoom {
+  from { opacity: 0; transform: scale(0.82); }
+  60%  { opacity: 1; }
+  to   { opacity: 1; transform: scale(1); }
+}
+/* Растворение */
+@keyframes lk-pop-fade {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+/* Выезд снизу */
+@keyframes lk-pop-slideup {
+  from { opacity: 0; transform: translateY(36px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+/* Переворот (3D-флип сверху) */
+@keyframes lk-pop-flip {
+  from { opacity: 0; transform: perspective(900px) rotateX(-65deg); }
+  55%  { opacity: 1; transform: perspective(900px) rotateX(12deg); }
+  80%  { transform: perspective(900px) rotateX(-6deg); }
+  to   { opacity: 1; transform: perspective(900px) rotateX(0deg); }
+}
+/* Маятник: качается на «верёвочке» */
+@keyframes lk-pop-swing {
+  0%   { opacity: 0; transform: rotate(-9deg) translateY(-24px); transform-origin: 50% -60px; }
+  40%  { opacity: 1; transform: rotate(7deg) translateY(0); transform-origin: 50% -60px; }
+  65%  { transform: rotate(-4.5deg); transform-origin: 50% -60px; }
+  85%  { transform: rotate(2deg); transform-origin: 50% -60px; }
+  100% { opacity: 1; transform: rotate(0deg); transform-origin: 50% -60px; }
+}
+/* Пружина: разгон с перелётом */
+@keyframes lk-pop-elastic {
+  0%   { opacity: 0; transform: scale(0.55); }
+  45%  { opacity: 1; transform: scale(1.12); }
+  65%  { transform: scale(0.94); }
+  82%  { transform: scale(1.04); }
+  100% { opacity: 1; transform: scale(1); }
+}
+/* Желе: дрожит и застывает */
+@keyframes lk-pop-jelly {
+  0%   { opacity: 0; transform: scale(0.7, 0.7) skewX(0deg); }
+  30%  { opacity: 1; transform: scale(1.1, 0.85) skewX(6deg); }
+  50%  { transform: scale(0.92, 1.06) skewX(-5deg); }
+  70%  { transform: scale(1.05, 0.96) skewX(3deg); }
+  88%  { transform: scale(0.98, 1.01) skewX(-1deg); }
+  100% { opacity: 1; transform: scale(1, 1) skewX(0deg); }
+}
+/* Выкат из угла с поворотом */
+@keyframes lk-pop-roll {
+  from { opacity: 0; transform: translate(-64px, 48px) rotate(-14deg); }
+  60%  { opacity: 1; transform: translate(8px, -4px) rotate(3deg); }
+  to   { opacity: 1; transform: translate(0, 0) rotate(0deg); }
+}
+/* Падение сверху с приседанием */
+@keyframes lk-pop-drop {
+  0%   { opacity: 0; transform: translateY(-72px); }
+  55%  { opacity: 1; transform: translateY(10px); }
+  75%  { transform: translateY(-6px); }
+  90%  { transform: translateY(3px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+/* Конфетти: «щёлк» с поворотом */
+@keyframes lk-pop-candy {
+  0%   { opacity: 0; transform: scale(0) rotate(-10deg); }
+  55%  { opacity: 1; transform: scale(1.18) rotate(5deg); }
+  78%  { transform: scale(0.94) rotate(-2deg); }
+  100% { opacity: 1; transform: scale(1) rotate(0deg); }
+}
+
+html.fx-pop-gum     .lk-pop-panel { animation: lk-pop-gum 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+html.fx-pop-zoom    .lk-pop-panel { animation: lk-pop-zoom 0.35s ease-out both; }
+html.fx-pop-fade    .lk-pop-panel { animation: lk-pop-fade 0.3s ease-out both; }
+html.fx-pop-slideup .lk-pop-panel { animation: lk-pop-slideup 0.4s cubic-bezier(0.22, 1, 0.36, 1) both; }
+html.fx-pop-flip    .lk-pop-panel { animation: lk-pop-flip 0.5s cubic-bezier(0.34, 1.3, 0.64, 1) both; }
+html.fx-pop-swing   .lk-pop-panel { animation: lk-pop-swing 0.6s ease-out both; }
+html.fx-pop-elastic .lk-pop-panel { animation: lk-pop-elastic 0.55s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+html.fx-pop-jelly   .lk-pop-panel { animation: lk-pop-jelly 0.6s ease-out both; }
+html.fx-pop-roll    .lk-pop-panel { animation: lk-pop-roll 0.45s cubic-bezier(0.22, 1, 0.36, 1) both; }
+html.fx-pop-drop    .lk-pop-panel { animation: lk-pop-drop 0.55s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+html.fx-pop-candy   .lk-pop-panel { animation: lk-pop-candy 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+
+/* Фон под попапом мягко проявляется под любым активным эффектом */
+html[class*="fx-pop-"]:not(.fx-pop-none) .lk-pop-backdrop {
+  animation: lk-pop-fade-bg 0.25s ease-out both;
+}
+
+/* Уважаем системную настройку «меньше движения» — попап появляется сразу */
+@media (prefers-reduced-motion: reduce) {
+  html.fx-pop-gum .lk-pop-panel, html.fx-pop-zoom .lk-pop-panel,
+  html.fx-pop-fade .lk-pop-panel, html.fx-pop-slideup .lk-pop-panel,
+  html.fx-pop-flip .lk-pop-panel, html.fx-pop-swing .lk-pop-panel,
+  html.fx-pop-elastic .lk-pop-panel, html.fx-pop-jelly .lk-pop-panel,
+  html.fx-pop-roll .lk-pop-panel, html.fx-pop-drop .lk-pop-panel,
+  html.fx-pop-candy .lk-pop-panel { animation: none; }
+  html[class*="fx-pop-"]:not(.fx-pop-none) .lk-pop-backdrop { animation: none; }
+}

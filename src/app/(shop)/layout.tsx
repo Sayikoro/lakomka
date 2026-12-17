@@ -3,6 +3,7 @@ import { YandexMetrika } from "@/components/analytics/YandexMetrika";
 import { MetrikaBlock } from "@/components/analytics/MetrikaBlock";
 import { VisitTracker } from "@/components/analytics/VisitTracker";
 import { AdminToolbar } from "@/components/layout/AdminToolbar";
+import { PopupFx } from "@/components/ui/PopupFx";
 
 /* Layout группы (shop): снегопад теперь живёт в Hero-блоке главной
    (см. Hero.tsx + Snowfall.tsx), тексты страниц раздаются
@@ -36,6 +37,10 @@ export default async function ShopLayout({
       {metrikaCode === "" && ymId !== "" && <YandexMetrika counterId={ymId} />}
       {/* Task 133: собственная аналитика посещений витрины */}
       <VisitTracker />
+      {/* Task 174: эффект попапов — класс на <html> уже запечён server-side;
+          после монтирования PopupFx добирает свежее значение с API — смена
+          эффекта в админке видна без пересборки (F5), как снегопад/тексты */}
+      <PopupFx effect={cfg.popup_effect} />
       {children}
       <AdminToolbar />
     </>

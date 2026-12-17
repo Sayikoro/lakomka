@@ -120,7 +120,15 @@ export function Footer() {
 
           <p className="mt-auto pt-5 text-[13px] text-[var(--color-muted)]">
             {t("global_footer_credits_prefix")}{" "}
-            <span className="font-semibold text-[var(--color-heading)]">{t("global_footer_credits_name")}</span>
+            {/* Task 174: имя студии — ссылка на сайт shabanoff.me */}
+            <a
+              href="https://shabanoff.me/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-semibold text-[var(--color-heading)] underline-offset-4 hover:text-[var(--color-primary)] hover:underline"
+            >
+              {t("global_footer_credits_name")}
+            </a>
           </p>
         </div>
       </div>

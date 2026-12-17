@@ -1,9 +1,10 @@
 import { cache } from "react";
 import { DEFAULT_SNOW_SETTINGS, parseSnowConfig } from "./snow";
 import type { SnowSettings } from "./snow";
+import { DEFAULT_POPUP_FX, parsePopupFx, type PopupFx } from "./popup-fx";
 
-export type { SnowSettings };
-export { DEFAULT_SNOW_SETTINGS };
+export type { SnowSettings, PopupFx };
+export { DEFAULT_SNOW_SETTINGS, DEFAULT_POPUP_FX };
 
 const API_URL = process.env.PHP_API_URL ?? "http://localhost:8000/api";
 
@@ -42,6 +43,8 @@ export interface ShopFrontSettings {
   /** Task 146: шорткод галереи блока фабрик («[gallery слаг]» или голый слаг);
    *  пусто = встроенный набор логотипов из mock-data */
   brands_gallery: string;
+  /** Task 174: эффект появления попапов (ключ popup_effect, один на сайт) */
+  popup_effect: PopupFx;
   /** Тексты страниц («Текст на страницах»): ключ из реестра → значение;
       отсутствие ключа или пустая строка = дефолт из реестра page-texts.ts */
   texts: Record<string, string>;
@@ -69,6 +72,7 @@ export const DEFAULT_FRONT_SETTINGS: ShopFrontSettings = {
   /* Task 146: пусто = витрина сама попробует дефолтную галерею fabriki
      (посеяна в репозитории), а при неудаче вернётся к mock-логотипам */
   brands_gallery: "",
+  popup_effect: DEFAULT_POPUP_FX,
   texts: {},
 };
 
@@ -84,6 +88,7 @@ interface ApiPublicSettings {
   newyear_counter_enabled?: boolean;
   quick_view_enabled?: boolean;
   brands_gallery?: string;
+  popup_effect?: string;
   texts?: Record<string, unknown>;
 }
 
@@ -129,6 +134,8 @@ export const getPublicSettings = cache(async function (): Promise<ShopFrontSetti
       newyear_counter_enabled: d.newyear_counter_enabled !== false,
       quick_view_enabled: d.quick_view_enabled !== false,
       brands_gallery: typeof d.brands_gallery === "string" ? d.brands_gallery : "",
+      /* Task 174: эффект попапов — строго из белого списка, иначе дефолт «gum» */
+      popup_effect: parsePopupFx(d.popup_effect),
       texts: parseTexts(d.texts),
     };
   } catch {
