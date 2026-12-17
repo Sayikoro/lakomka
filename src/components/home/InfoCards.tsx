@@ -27,7 +27,7 @@ export function InfoCards() {
           <button
             key={c.key}
             onClick={() => setOpen(c.key)}
-            className="group flex items-center gap-5 rounded-[var(--radius-card)] bg-white p-[10px] text-left transition hover:shadow-md"
+            className="group flex items-center gap-4 rounded-[var(--radius-card)] bg-white p-[10px] text-left transition hover:shadow-md sm:gap-5"
           >
             <SmartImg
               src={c.icon}
@@ -38,7 +38,7 @@ export function InfoCards() {
               wrapperClassName="h-[60px] w-[60px] shrink-0"
               className="h-[60px] w-[60px]"
             />
-            <div>
+            <div className="min-w-0 flex-1">
               <div className="text-[20px] font-semibold leading-tight text-black">
                 {c.title}
               </div>
@@ -46,6 +46,25 @@ export function InfoCards() {
                 {c.subtitle}
               </div>
             </div>
+            {/* Подсказка «сюда можно нажать» — шеврон в кружке справа */}
+            <span
+              aria-hidden
+              className="mr-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[var(--color-border)] text-[var(--color-muted)] transition-colors group-hover:border-[var(--color-primary)] group-hover:bg-[var(--color-primary)] group-hover:text-white"
+            >
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="transition-transform duration-200 group-hover:translate-y-[2px]"
+              >
+                <path d="m6 9 6 6 6-6" />
+              </svg>
+            </span>
           </button>
         ))}
       </div>
