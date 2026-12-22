@@ -46,7 +46,7 @@ import { useAdminUi } from "./AdminUiTheme";
 /* Task 178: стеклянные группы и выпадающее меню — по докам библиотеки
  * (docs/button-group, docs/dropdown-menu); в «Классике» не используются */
 import { GlassButtonGroup, GlassButtonGroupItem } from "@/components/liquid-glass/glass-button-group";
-import { GlassDropdownMenu, GlassDropdownMenuTrigger, GlassDropdownMenuContent } from "@/components/liquid-glass/glass-dropdown-menu";
+import { GlassDropdownMenu, GlassDropdownMenuTrigger, GlassDropdownMenuContent, GlassDropdownMenuItem } from "@/components/liquid-glass/glass-dropdown-menu";
 
 interface AdminCategory {
   id: number;
@@ -745,14 +745,17 @@ export function ProductsTable({ initialProducts, reload }: Props) {
                   {c.label}
                 </label>
               ))}
-              <button
-                type="button"
+              {/* Task 178: сброс — настоящий пункт меню (docs/dropdown-menu:
+                  пункт-действие закрывает меню после выбора; раньше меню
+                  оставалось открытым и его dismiss-слой съедал первый клик
+                  по таблице — поймано e2e 167) */}
+              <GlassDropdownMenuItem
                 data-testid="cols-reset"
-                onClick={tablePrefs.showAllColumns}
-                className="mt-1 w-full border-t border-[var(--color-border)] px-2.5 pt-2 text-xs text-[var(--color-muted)] hover:text-[var(--color-primary)]"
+                onSelect={() => tablePrefs.showAllColumns()}
+                className="h-9 rounded-xl border-t border-[var(--color-border)] px-2.5 text-xs font-normal text-[var(--color-muted)] hover:text-[var(--color-primary)]"
               >
                 Показать все колонки
-              </button>
+              </GlassDropdownMenuItem>
             </GlassDropdownMenuContent>
           </GlassDropdownMenu>
         ) : (

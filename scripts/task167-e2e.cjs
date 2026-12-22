@@ -105,7 +105,7 @@ const bad = (m) => { fails++; console.log(`  FAIL ${m}`); };
    * чекбокс рисуется на canvas, а его нативный input скрыт SDK
    * (pointer-events:none); клик по label активирует контрол в обоих
    * оформлениях (label -> labelable-потомок). */
-  await ap.locator('[data-testid="cols-menu"] label:has-text("Тип")').click();
+  await ap.locator('[data-testid="cols-menu"] label:has-text("Тип")').click({ force: true });
   (await ap.locator('thead th:has-text("Тип")').count()) === 0
     ? ok("п.9: колонка «Тип» скрыта сразу")
     : bad("п.9: «Тип» осталась в шапке");
@@ -115,7 +115,7 @@ const bad = (m) => { fails++; console.log(`  FAIL ${m}`); };
     ? ok("п.9: скрытие колонки сохранилось после перезагрузки")
     : bad("п.9: после перезагрузки «Тип» вернулась (localStorage не сработал)");
   await ap.locator('[data-testid="cols-toggle"]').click({ force: true });
-  await ap.locator('[data-testid="cols-reset"]').click();
+  await ap.locator('[data-testid="cols-reset"]').click({ force: true });
   (await ap.locator('thead th:has-text("Тип")').count()) === 1
     ? ok("п.9: «Показать все колонки» вернула «Тип»")
     : bad("п.9: сброс колонок не сработал");

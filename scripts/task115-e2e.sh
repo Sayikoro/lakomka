@@ -54,7 +54,7 @@ SB=$(E "document.querySelector('[data-testid=\"admin-sidebar\"]') ? 'YES' : 'NO'
 LEFT=$(E "(function(){var s=document.querySelector('[data-testid=\"admin-sidebar\"]');if(!s)return 'NONE';var b=s.getBoundingClientRect();return Math.round(b.left)+':'+Math.round(b.width)})()")
 [ "$LEFT" = "0:256" ] && ok "сайдбар прижат влево (left=0, ширина 256) [$LEFT]" || bad "сайдбар не слева: $LEFT"
 CNT=$(E "document.querySelectorAll('[data-testid=\"admin-sidebar\"] nav a').length")
-[ "$CNT" = "10" ] && ok "у супер-админа 10 разделов (с Task 133 — включая Аналитику) [$CNT]" || bad "разделов: $CNT"
+[ "$CNT" = "11" ] && ok "у супер-админа 11 разделов (Task 133: Аналитика; позже добавлены витринные разделы) [$CNT]" || bad "разделов: $CNT"
 ACT=$(E "(function(){var a=document.querySelector('[data-testid=\"admin-sidebar\"] a[aria-current=\"page\"]');return a?a.textContent.trim():'NONE'})()")
 case "$ACT" in
   *"Заказы"*) ok "активный пункт — Заказы [$ACT]";;
@@ -93,6 +93,9 @@ for i in $(seq 1 10); do
   sleep 1
 done
 [ "$SB" = "YES" ] && ok "на мобильном сайдбар в DOM" || bad "сайдбара нет после ресайза"
+# Task 178: замер ПОСЛЕ transition-transform duration-200 — без паузы ловили
+# середину анимации (left между 0 и -256) и флейпили проверку
+sleep 1
 X=$(E "(function(){var s=document.querySelector('[data-testid=\"admin-sidebar\"]');var b=s.getBoundingClientRect();return Math.round(b.left)})()")
 [ "$X" -lt 0 ] 2>/dev/null && ok "на мобильном сайдбар спрятан за левый край (left=$X)" || bad "сайдбар не спрятан (left=$X)"
 BR=$(E "(function(){var b=document.querySelector('button[aria-label=\"Открыть меню\"]');if(!b)return 'NO';var r=b.getBoundingClientRect();return r.width>0?'YES':'NO'})()")
