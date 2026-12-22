@@ -80,7 +80,7 @@ const bad = (m) => { fails++; console.log(`  FAIL ${m}`); };
   /* плотность: комфортно → компактно → persist → обратно */
   const tdCls = () => ap.locator("tbody tr").first().locator("td").first().getAttribute("class");
   const before = await tdCls();
-  await ap.locator('[data-testid="density-toggle"]').click();
+  await ap.locator('[data-testid="density-toggle"]').click({ force: true });
   const after = await tdCls();
   before.includes("py-3") && after.includes("py-1.5")
     ? ok("п.15: плотность компактная после переключателя")
@@ -91,14 +91,21 @@ const bad = (m) => { fails++; console.log(`  FAIL ${m}`); };
   persisted.includes("py-1.5")
     ? ok("п.15: плотность сохранилась после перезагрузки (localStorage)")
     : bad(`п.15: после перезагрузки классы ${persisted}`);
-  await ap.locator('[data-testid="density-toggle"]').click();
+  await ap.locator('[data-testid="density-toggle"]').click({ force: true });
   (await tdCls()).includes("py-3") ? ok("п.15: возврат к обычной плотности") : bad("п.15: обратное переключение не сработало");
 
-  /* колонки: скрыть «Тип» → persist → вернуть все */
-  await ap.locator('[data-testid="cols-toggle"]').click();
+  /* колонки: скрыть «Тип» → persist → вернуть все.
+   * Task 178: force — стеклянная группа непрерывно анимируется (движок
+   * стекла), Playwright не дождётся «стабильности» бокса; force-клик
+   * идёт в центр пункта, как клик живого пользователя */
+  await ap.locator('[data-testid="cols-toggle"]').click({ force: true });
   await ap.locator('[data-testid="cols-menu"]').waitFor({ state: "visible", timeout: 5000 });
   ok("п.9: меню колонок открылось");
-  await ap.locator('[data-testid="cols-menu"] label:has-text("Тип") input').click();
+  /* Task 178: клик по строке-метке, не по input — в «Стекле» стеклянный
+   * чекбокс рисуется на canvas, а его нативный input скрыт SDK
+   * (pointer-events:none); клик по label активирует контрол в обоих
+   * оформлениях (label -> labelable-потомок). */
+  await ap.locator('[data-testid="cols-menu"] label:has-text("Тип")').click();
   (await ap.locator('thead th:has-text("Тип")').count()) === 0
     ? ok("п.9: колонка «Тип» скрыта сразу")
     : bad("п.9: «Тип» осталась в шапке");
@@ -107,7 +114,7 @@ const bad = (m) => { fails++; console.log(`  FAIL ${m}`); };
   (await ap.locator('thead th:has-text("Тип")').count()) === 0
     ? ok("п.9: скрытие колонки сохранилось после перезагрузки")
     : bad("п.9: после перезагрузки «Тип» вернулась (localStorage не сработал)");
-  await ap.locator('[data-testid="cols-toggle"]').click();
+  await ap.locator('[data-testid="cols-toggle"]').click({ force: true });
   await ap.locator('[data-testid="cols-reset"]').click();
   (await ap.locator('thead th:has-text("Тип")').count()) === 1
     ? ok("п.9: «Показать все колонки» вернула «Тип»")

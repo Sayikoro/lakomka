@@ -15,7 +15,7 @@ import { useRouter } from "next/navigation";
 import type { AdminSettings } from "@/app/admin/settings/page";
 import { useDirtyGuard } from "./useDirtyGuard";
 import { labelCls } from "./settings-shared";
-import { AButton, AInput, ASelect, ATextarea } from "./glass-kit";
+import { AButton, AInput, ASelect, ATextarea, ASwitch } from "./glass-kit";
 
 interface Props {
   initial: AdminSettings;
@@ -392,27 +392,20 @@ export function SettingsForm({ initial, onSaved }: Props) {
 
         <hr className="border-[var(--color-border)]" />
 
-        {/* Task 121: дубли заказов админу на email (письмо шлётся на «Email администратора» выше) */}
-        <label className="flex cursor-pointer items-start gap-3 text-sm" data-testid="notify-admin-label">
-          {/* Task 177: нативный — ACheckbox не пробрасывает data-testid,
-              а e2e (task175/task121) кликают по notify-admin-toggle */}
-          <input
-            type="checkbox"
-            checked={form.notify_admin_email === "1"}
-            onChange={(e) => setField("notify_admin_email", e.target.checked ? "1" : "0")}
-            className="mt-1 accent-[var(--color-primary)]"
-            data-testid="notify-admin-toggle"
-          />
-          <span>
-            <span className="font-medium text-[var(--color-heading)]">
-              Дублировать заказы админу на email
-            </span>
-            <span className="block text-xs text-[var(--color-muted)]">
-              Копия каждого заказа уйдёт на «Email администратора» (поле выше). Telegram-уведомления
-              работают независимо. По умолчанию включено.
-            </span>
-          </span>
-        </label>
+        {/* Task 121: дубли заказов админу на email (письмо шлётся на «Email администратора» выше).
+         * Task 178: ASwitch — в «Стекле» это стеклянный переключатель по docs/switch
+         * (кнопка-линза едет по треку, под ней — стеклянный Canvas), в «Классике» —
+         * прежний чекбокс. e2e (task175/task121) кликают по notify-admin-toggle:
+         * в стекле клик принимает input-мост адаптера (change синхронизируется
+         * со стеклом), в классике — сам чекбокс. */}
+        <ASwitch
+          checked={form.notify_admin_email === "1"}
+          onChange={(e) => setField("notify_admin_email", e.target.checked ? "1" : "0")}
+          label="Дублировать заказы админу на email"
+          description="Копия каждого заказа уйдёт на «Email администратора» (поле выше). Telegram-уведомления работают независимо. По умолчанию включено."
+          testid="notify-admin-toggle"
+          labelTestId="notify-admin-label"
+        />
       </div>
 
         {error && (

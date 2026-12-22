@@ -34,6 +34,8 @@ import { GlassButton } from "@/components/liquid-glass/glass-button";
 import { GlassInput } from "@/components/liquid-glass/glass-input";
 import { GlassSelect } from "@/components/liquid-glass/glass-select";
 import { GlassTabs } from "@/components/liquid-glass/glass-tabs";
+import { GlassButtonGroup, GlassButtonGroupItem, GlassButtonGroupSeparator, type GlassButtonGroupItemProps } from "@/components/liquid-glass/glass-button-group";
+import { Switch } from "@/components/liquid-glass/controls/Switch";
 import { Checkbox } from "@/components/liquid-glass/controls/Checkbox";
 import { useAdminUi } from "./AdminUiTheme";
 import { inputCls } from "./settings-shared";
@@ -380,7 +382,6 @@ export function ACheckbox({ className, checked, onChange, disabled, name }: AChe
  * увеличительной линзой (docs/tabs.md). Классика — прежние
  * таблетки-кнопки.
  * ============================================================ */
-
 export interface ATabOption {
   value: string;
   label: string;
@@ -439,4 +440,193 @@ export function ATabs({ tabs, value, onChange, "aria-label": ariaLabel, size = "
       })}
     </div>
   );
+}
+
+/* ============================================================
+ * ASwitch — переключатель вкл/выкл (Task 178, docs/switch).
+ *
+ * Стекло: Switch из controls библиотеки — «knob swells into a clear
+ * lens while it crosses the track» (WebGL2, prужинка, overscroll);
+ * цвет трека во включённом состоянии — бренд админки (hex, не
+ * CSS-переменная — требование библиотеки), тема — из контекста.
+ * Подпись и описание рисуются адаптером стилями админки (подпись
+ * библиотеки красится dark:-вариантом, который в админке не
+ * срабатывает — тёмная тема админки это data-admin-theme, не .dark).
+ *
+ * Мост совместимости (только стекло): прозрачный нативный input
+ * поверх контрола с data-testid. e2e-скрипты (task121/task175)
+ * кликают по [data-testid="notify-admin-toggle"] — JS-клик и
+ * Playwright-клик попадают в input, change синхронизируется со
+ * стеклянным контролом через useSyncedState (пружинка доезжает).
+ * tabIndex=-1 и aria-hidden: для клавиатуры и скринридера контролом
+ * остаётся стеклянная кнопка role="switch" (её имя даёт обёртка).
+ *
+ * Классика — прежний чекбокс с accent-цветом и той же разметкой
+ * подписи; на местах вызова ничего не переписывается.
+ * ============================================================ */
+
+export type ASwitchProps = {
+  checked?: boolean;
+  onChange?: (e: { target: { checked: boolean } }) => void;
+  label?: string;
+  description?: string;
+  disabled?: boolean;
+  name?: string;
+  /** Высота трека: 22/28/36 px (docs/switch: size). */
+  size?: "sm" | "md" | "lg";
+  /** data-testid нативного input-моста (для e2e). */
+  testid?: string;
+  /** data-testid обёртки-подписи (для e2e). */
+  labelTestId?: string;
+  className?: string;
+};
+
+export function ASwitch({
+  checked = false,
+  onChange,
+  label = "",
+  description,
+  disabled,
+  name,
+  size = "md",
+  testid,
+  labelTestId,
+  className,
+}: ASwitchProps) {
+  const { uiTheme, dark } = useAdminUi();
+  const emit = (next: boolean) => onChange?.({ target: { checked: next } });
+
+  if (uiTheme === "glass") {
+    return (
+      <span
+        data-testid={labelTestId}
+        className={`relative inline-flex w-full items-center gap-3 ${className ?? ""}`}
+      >
+        <Switch
+          label=""
+          checked={checked}
+          onChange={emit}
+          disabled={disabled}
+          name={name}
+          size={size}
+          theme={dark ? "dark" : "light"}
+          color={BRAND}
+        />
+        <span className="flex flex-col justify-center text-sm">
+          <span className="font-medium text-[var(--color-heading)]">{label}</span>
+          {description && (
+            <span className="block text-xs text-[var(--color-muted)]">{description}</span>
+          )}
+        </span>
+        {/* Мост e2e: клик по input -> change -> пружинка стекла доезжает
+            до нового состояния (useSyncedState). См. блок-комментарий выше. */}
+        <input
+          type="checkbox"
+          checked={checked}
+          onChange={(e) => emit(e.target.checked)}
+          disabled={disabled}
+          name={name}
+          data-testid={testid}
+          aria-hidden="true"
+          tabIndex={-1}
+          className="absolute inset-0 cursor-pointer opacity-0"
+        />
+      </span>
+    );
+  }
+
+  return (
+    <label
+      data-testid={labelTestId}
+      className={`flex cursor-pointer items-start gap-3 text-sm ${className ?? ""}`}
+    >
+      <input
+        type="checkbox"
+        checked={checked}
+        onChange={(e) => emit(e.target.checked)}
+        disabled={disabled}
+        name={name}
+        data-testid={testid}
+        className="mt-1 accent-[var(--color-primary)]"
+      />
+      <span>
+        <span className="font-medium text-[var(--color-heading)]">{label}</span>
+        {description && (
+          <span className="block text-xs text-[var(--color-muted)]">{description}</span>
+        )}
+      </span>
+    </label>
+  );
+}
+
+/* ============================================================
+ * AButtonGroup / AButtonGroupSeparator — группы связанных действий
+ * в одном теле стекла (Task 178, docs/button-group: «related actions
+ * share one body of glass»).
+ *
+ * Дети-кнопки пишутся как обычные AButton — в «Стекле» адаптер
+ * превращает их в GlassButtonGroupItem (прозрачные пункты одного
+ * стеклянного тела: «The items are plain buttons with no glass of
+ * their own»), AButtonGroupSeparator — в GlassButtonGroupSeparator;
+ * onClick/disabled/title/aria-label и data-testid доезжают на место.
+ * AButton с asChild внутрь группы класть нельзя (стекло в стекле,
+ * docs/button-group) — такие дети рисуются как есть.
+ *
+ * Классика — прежний ряд кнопок-таблеток с черточками-разделителями
+ * между кластерами: разметка и поведение на местах вызова не меняются.
+ * ============================================================ */
+
+type AButtonGroupProps = {
+  children?: ReactNode;
+  className?: string;
+  /** Высота пунктов: sm 32 / md 40 / lg 48 px (рядом с GlassSelect,
+   * который всегда 48 — «one height per row», docs/layout.md). */
+  size?: AButtonSize;
+  "aria-label"?: string;
+};
+
+export function AButtonGroup({ children, className, size = "md", "aria-label": ariaLabel }: AButtonGroupProps) {
+  const { uiTheme } = useAdminUi();
+
+  if (uiTheme === "glass") {
+    return (
+      <GlassButtonGroup size={size} className={className} aria-label={ariaLabel}>
+        {Children.map(children, (child) => {
+          if (isValidElement(child) && child.type === AButtonGroupSeparator) {
+            return <GlassButtonGroupSeparator />;
+          }
+          if (isValidElement<AButtonProps>(child) && child.type === AButton && !child.props.asChild) {
+            /* пункты группы — прозрачные: цвет даёт само тело стекла;
+             * вариант/размер/проводник съедаются, остальное доезжает */
+            const rest = { ...child.props } as Partial<AButtonProps>;
+            delete rest.variant;
+            delete rest.size;
+            delete rest.asChild;
+            return <GlassButtonGroupItem {...(rest as Omit<GlassButtonGroupItemProps, "children" | "className">)} />;
+          }
+          return child;
+        })}
+      </GlassButtonGroup>
+    );
+  }
+
+  return (
+    <div
+      role="group"
+      aria-label={ariaLabel}
+      className={`inline-flex flex-wrap items-center gap-2 ${className ?? ""}`}
+    >
+      {children}
+    </div>
+  );
+}
+
+export function AButtonGroupSeparator({ className }: { className?: string }) {
+  const { uiTheme } = useAdminUi();
+
+  if (uiTheme === "glass") {
+    return <GlassButtonGroupSeparator className={className} />;
+  }
+  /* прежняя черточка между кластерами классики */
+  return <span className={`mx-1 h-5 w-px bg-[var(--color-border)] ${className ?? ""}`} />;
 }

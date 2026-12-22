@@ -40,8 +40,13 @@ import type { AdminProduct } from "@/app/admin/products/page";
  * настройки колонок/плотности в localStorage */
 import { EmptyState, TableSkeleton } from "@/components/admin/TableStates";
 import { useTablePrefs } from "@/components/admin/useTablePrefs";
-/* Task 177: контролы — адаптеры стеклянной темы */
-import { AButton, ACheckbox, AInput, ASelect } from "./glass-kit";
+/* Task 177: контролы — адаптеры стеклянной темы; Task 178: группы кнопок */
+import { AButton, ACheckbox, AInput, ASelect, AButtonGroup, AButtonGroupSeparator } from "./glass-kit";
+import { useAdminUi } from "./AdminUiTheme";
+/* Task 178: стеклянные группы и выпадающее меню — по докам библиотеки
+ * (docs/button-group, docs/dropdown-menu); в «Классике» не используются */
+import { GlassButtonGroup, GlassButtonGroupItem } from "@/components/liquid-glass/glass-button-group";
+import { GlassDropdownMenu, GlassDropdownMenuTrigger, GlassDropdownMenuContent } from "@/components/liquid-glass/glass-dropdown-menu";
 
 interface AdminCategory {
   id: number;
@@ -99,6 +104,8 @@ const HIDEABLE_COLUMNS: { key: string; label: string }[] = [
 export function ProductsTable({ initialProducts, reload }: Props) {
   /* Task 163 (п.45): контекстные подтверждения (тосты/диалоги Task 152) */
   const { confirm } = useConfirm();
+  /* Task 178: оформление («стекло»/«классика») — для высот ряда и ветки тулбара */
+  const { uiTheme } = useAdminUi();
   /* Task 121: данные — С СЕРВЕРА страницами. initialProducts (легаси-
    * ответ родителя) используется только для первой отрисовки, пока не
    * отработал собственный запрос (ownDataRef). */
@@ -684,66 +691,56 @@ export function ProductsTable({ initialProducts, reload }: Props) {
             ))}
           </ASelect>
         </label>
-        {/* Task 167 (п.15): плотность строк — компактный режим вмещает вдвое больше строк */}
-        <AButton
-          type="button"
-          data-testid="density-toggle"
-          onClick={() => tablePrefs.setDensity(compact ? "comfortable" : "compact")}
-          title={compact ? "Переключить на обычную плотность строк" : "Компактные строки — больше строк на экране"}
-          aria-pressed={compact}
-          variant="secondary"
-          size="sm"
-        >
-          {compact ? (
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-              <line x1="4" y1="7" x2="20" y2="7" />
-              <line x1="4" y1="12" x2="20" y2="12" />
-              <line x1="4" y1="17" x2="20" y2="17" />
-            </svg>
-          ) : (
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-              <line x1="4" y1="6" x2="20" y2="6" />
-              <line x1="4" y1="12" x2="20" y2="12" />
-              <line x1="4" y1="18" x2="20" y2="18" />
-            </svg>
-          )}
-          <span className="sr-only">Плотность строк</span>
-        </AButton>
-        {/* Task 167 (п.9): какие колонки показывать (запоминается в браузере) */}
-        <div ref={colsWrapRef} className="relative">
-          <AButton
-            type="button"
-            data-testid="cols-toggle"
-            onClick={() => setColsOpen((o) => !o)}
-            aria-expanded={colsOpen}
-            variant="secondary"
-            size="sm"
-            className="flex items-center gap-1.5"
-          >
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <rect x="3" y="3" width="18" height="18" rx="2" />
-              <line x1="9.5" y1="3" x2="9.5" y2="21" />
-            </svg>
-            Колонки
-          </AButton>
-          {colsOpen && (
-            <div
-              data-testid="cols-menu"
-              /* z-[60]: панель фильтров может переносить кнопку «Колонки» на
-               * вторую строку у левого края — меню открывается влево и без
-               * высокого z залезает ПОД сайдбар (z-50), где его нельзя
-               * прочитать и кликнуть (поймано e2e 167). */
-              className="absolute right-0 top-full z-[60] mt-1 w-56 rounded-xl border border-[var(--color-border)] bg-[var(--color-card)] p-2 shadow-lg"
-            >
+        {/* Task 167 (п.15): плотность строк; Task 167 (п.9): видимость колонок.
+         * Task 178: в «Стекле» оба действия — одна группа кнопок в одном теле
+         * стекла (docs/button-group), «Колонки» — выпадающее меню, swelling из
+         * тела группы (docs/dropdown-menu, триггер asChild на пункте группы).
+         * Пункты меню — стеклянные чекбоксы (Glass on the controls), меню не
+         * закрывается по клику: колонки переключают по одной. В «Классике» —
+         * прежние две кнопки и прежняя панель. */}
+        {uiTheme === "glass" ? (
+          <GlassDropdownMenu>
+            <GlassButtonGroup size="sm" aria-label="Вид таблицы">
+              <GlassButtonGroupItem
+                data-testid="density-toggle"
+                title={compact ? "Переключить на обычную плотность строк" : "Компактные строки — больше строк на экране"}
+                aria-pressed={compact}
+                onClick={() => tablePrefs.setDensity(compact ? "comfortable" : "compact")}
+              >
+                {compact ? (
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                    <line x1="4" y1="7" x2="20" y2="7" />
+                    <line x1="4" y1="12" x2="20" y2="12" />
+                    <line x1="4" y1="17" x2="20" y2="17" />
+                  </svg>
+                ) : (
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                    <line x1="4" y1="6" x2="20" y2="6" />
+                    <line x1="4" y1="12" x2="20" y2="12" />
+                    <line x1="4" y1="18" x2="20" y2="18" />
+                  </svg>
+                )}
+                <span className="sr-only">Плотность строк</span>
+              </GlassButtonGroupItem>
+              <GlassDropdownMenuTrigger asChild>
+                <GlassButtonGroupItem data-testid="cols-toggle">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <rect x="3" y="3" width="18" height="18" rx="2" />
+                    <line x1="9.5" y1="3" x2="9.5" y2="21" />
+                  </svg>
+                  Колонки
+                </GlassButtonGroupItem>
+              </GlassDropdownMenuTrigger>
+            </GlassButtonGroup>
+            <GlassDropdownMenuContent align="end" data-testid="cols-menu" className="w-56">
               {HIDEABLE_COLUMNS.map((c) => (
                 <label
                   key={c.key}
-                  className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-[var(--color-body)] hover:bg-[var(--color-bg-soft)]"
+                  className="flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm text-[var(--color-body)] hover:bg-[var(--color-bg-soft)]"
                 >
                   <ACheckbox
                     checked={!hiddenCols.has(c.key)}
                     onChange={() => tablePrefs.toggleColumn(c.key)}
-                    className="accent-[var(--color-primary)]"
                   />
                   {c.label}
                 </label>
@@ -752,13 +749,89 @@ export function ProductsTable({ initialProducts, reload }: Props) {
                 type="button"
                 data-testid="cols-reset"
                 onClick={tablePrefs.showAllColumns}
-                className="mt-1 w-full border-t border-[var(--color-border)] px-2 pt-2 text-xs text-[var(--color-muted)] hover:text-[var(--color-primary)]"
+                className="mt-1 w-full border-t border-[var(--color-border)] px-2.5 pt-2 text-xs text-[var(--color-muted)] hover:text-[var(--color-primary)]"
               >
                 Показать все колонки
               </button>
+            </GlassDropdownMenuContent>
+          </GlassDropdownMenu>
+        ) : (
+          <>
+            <AButton
+              type="button"
+              data-testid="density-toggle"
+              onClick={() => tablePrefs.setDensity(compact ? "comfortable" : "compact")}
+              title={compact ? "Переключить на обычную плотность строк" : "Компактные строки — больше строк на экране"}
+              aria-pressed={compact}
+              variant="secondary"
+              size="sm"
+            >
+              {compact ? (
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                  <line x1="4" y1="7" x2="20" y2="7" />
+                  <line x1="4" y1="12" x2="20" y2="12" />
+                  <line x1="4" y1="17" x2="20" y2="17" />
+                </svg>
+              ) : (
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                  <line x1="4" y1="6" x2="20" y2="6" />
+                  <line x1="4" y1="12" x2="20" y2="12" />
+                  <line x1="4" y1="18" x2="20" y2="18" />
+                </svg>
+              )}
+              <span className="sr-only">Плотность строк</span>
+            </AButton>
+            <div ref={colsWrapRef} className="relative">
+              <AButton
+                type="button"
+                data-testid="cols-toggle"
+                onClick={() => setColsOpen((o) => !o)}
+                aria-expanded={colsOpen}
+                variant="secondary"
+                size="sm"
+                className="flex items-center gap-1.5"
+              >
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <rect x="3" y="3" width="18" height="18" rx="2" />
+                  <line x1="9.5" y1="3" x2="9.5" y2="21" />
+                </svg>
+                Колонки
+              </AButton>
+              {colsOpen && (
+                <div
+                  data-testid="cols-menu"
+                  /* z-[60]: панель фильтров может переносить кнопку «Колонки» на
+                   * вторую строку у левого края — меню открывается влево и без
+                   * высокого z залезает ПОД сайдбар (z-50), где его нельзя
+                   * прочитать и кликнуть (поймано e2e 167). */
+                  className="absolute right-0 top-full z-[60] mt-1 w-56 rounded-xl border border-[var(--color-border)] bg-[var(--color-card)] p-2 shadow-lg"
+                >
+                  {HIDEABLE_COLUMNS.map((c) => (
+                    <label
+                      key={c.key}
+                      className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-[var(--color-body)] hover:bg-[var(--color-bg-soft)]"
+                    >
+                      <ACheckbox
+                        checked={!hiddenCols.has(c.key)}
+                        onChange={() => tablePrefs.toggleColumn(c.key)}
+                        className="accent-[var(--color-primary)]"
+                      />
+                      {c.label}
+                    </label>
+                  ))}
+                  <button
+                    type="button"
+                    data-testid="cols-reset"
+                    onClick={tablePrefs.showAllColumns}
+                    className="mt-1 w-full border-t border-[var(--color-border)] px-2 pt-2 text-xs text-[var(--color-muted)] hover:text-[var(--color-primary)]"
+                  >
+                    Показать все колонки
+                  </button>
+                </div>
+              )}
             </div>
-          )}
-        </div>
+          </>
+        )}
       </div>
 
       {/* ── Панель фильтров каталога: плитки категорий + ползунки цены/веса ── */}
@@ -909,7 +982,10 @@ export function ProductsTable({ initialProducts, reload }: Props) {
         </div>
       )}
 
-      {/* ── Панель массовых операций (Task 99) ── */}
+      {/* ── Панель массовых операций (Task 99) ──
+       * Task 178: связанные действия видаимости — одна группа в одном теле
+       * стекла (docs/button-group); в «Стекле» весь ряд — lg (48 px, «one
+       * height per row» рядом с GlassSelect), в «Классике» размеры прежние. */}
       {filter !== "deleted" && selected.size > 0 && (
         <div
           data-testid="bulk-bar"
@@ -924,44 +1000,47 @@ export function ProductsTable({ initialProducts, reload }: Props) {
             disabled={pdfBusy}
             onClick={exportProductsPdf}
             variant="primary"
-            size="sm"
+            size={uiTheme === "glass" ? "lg" : "sm"}
           >
             {pdfBusy ? "Формируем…" : "Сформировать PDF"}
           </AButton>
-          <span className="mx-1 h-5 w-px bg-[var(--color-border)]" />
-          <AButton
-            disabled={bulkBusy}
-            onClick={() => bulkAction("status", { is_published: 1 })}
-            variant="secondary"
-            size="sm"
-          >
-            Опубликовать
-          </AButton>
-          <AButton
-            disabled={bulkBusy}
-            onClick={() => bulkAction("status", { is_published: 0 })}
-            variant="secondary"
-            size="sm"
-          >
-            Скрыть
-          </AButton>
-          <AButton
-            disabled={bulkBusy}
-            onClick={() => bulkAction("status", { show_in_catalog: 1 })}
-            variant="secondary"
-            size="sm"
-          >
-            В каталог
-          </AButton>
-          <AButton
-            disabled={bulkBusy}
-            onClick={() => bulkAction("status", { show_in_catalog: 0 })}
-            variant="secondary"
-            size="sm"
-          >
-            Из каталога
-          </AButton>
-          <span className="mx-1 h-5 w-px bg-[var(--color-border)]" />
+          <span className={uiTheme === "glass" ? "hidden" : "mx-1 h-5 w-px bg-[var(--color-border)]"} />
+          <AButtonGroup aria-label="Видимость выбранных подарков" size={uiTheme === "glass" ? "lg" : "sm"}>
+            <AButton
+              disabled={bulkBusy}
+              onClick={() => bulkAction("status", { is_published: 1 })}
+              variant="secondary"
+              size={uiTheme === "glass" ? "lg" : "sm"}
+            >
+              Опубликовать
+            </AButton>
+            <AButton
+              disabled={bulkBusy}
+              onClick={() => bulkAction("status", { is_published: 0 })}
+              variant="secondary"
+              size={uiTheme === "glass" ? "lg" : "sm"}
+            >
+              Скрыть
+            </AButton>
+            <AButtonGroupSeparator />
+            <AButton
+              disabled={bulkBusy}
+              onClick={() => bulkAction("status", { show_in_catalog: 1 })}
+              variant="secondary"
+              size={uiTheme === "glass" ? "lg" : "sm"}
+            >
+              В каталог
+            </AButton>
+            <AButton
+              disabled={bulkBusy}
+              onClick={() => bulkAction("status", { show_in_catalog: 0 })}
+              variant="secondary"
+              size={uiTheme === "glass" ? "lg" : "sm"}
+            >
+              Из каталога
+            </AButton>
+          </AButtonGroup>
+          <span className={uiTheme === "glass" ? "hidden" : "mx-1 h-5 w-px bg-[var(--color-border)]"} />
           <ASelect
             value={bulkCategoryId}
             onChange={(e) => setBulkCategoryId(e.target.value)}
@@ -976,34 +1055,35 @@ export function ProductsTable({ initialProducts, reload }: Props) {
             disabled={bulkBusy || bulkCategoryId === ""}
             onClick={() => bulkAction("category", bulkCategoryId)}
             variant="secondary"
-            size="sm"
+            size={uiTheme === "glass" ? "lg" : "sm"}
           >
             Применить категорию
           </AButton>
-          <span className="mx-1 h-5 w-px bg-[var(--color-border)]" />
+          <span className={uiTheme === "glass" ? "hidden" : "mx-1 h-5 w-px bg-[var(--color-border)]"} />
           <AInput
             type="number"
             value={bulkPricePercent}
             onChange={(e) => setBulkPricePercent(e.target.value)}
             placeholder="±%"
             aria-label="Процент изменения цены"
-            compact
-            className="w-20"
+            compact={uiTheme !== "glass"}
+            tall={uiTheme === "glass"}
+            className={uiTheme === "glass" ? "w-24" : "w-20"}
           />
           <AButton
             disabled={bulkBusy || bulkPricePercent === "" || Number(bulkPricePercent) === 0}
             onClick={() => bulkAction("price_percent", Number(bulkPricePercent))}
             variant="secondary"
-            size="sm"
+            size={uiTheme === "glass" ? "lg" : "sm"}
           >
             Изменить цены
           </AButton>
-          <span className="mx-1 h-5 w-px bg-[var(--color-border)]" />
+          <span className={uiTheme === "glass" ? "hidden" : "mx-1 h-5 w-px bg-[var(--color-border)]"} />
           <AButton
             disabled={bulkBusy}
             onClick={() => bulkAction("delete", null)}
             variant="danger"
-            size="sm"
+            size={uiTheme === "glass" ? "lg" : "sm"}
           >
             Удалить выбранные
           </AButton>
