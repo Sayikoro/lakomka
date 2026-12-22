@@ -8,6 +8,7 @@
  */
 
 import { useCallback, useEffect, useState } from "react";
+import { AButton, AInput, ATextarea } from "./glass-kit";
 
 interface TplField {
   key: string;
@@ -144,31 +145,32 @@ export function MailTemplatesTab() {
           <label className="mb-1 block text-sm font-medium text-[var(--color-heading)]">{f.label}</label>
           <p className="mb-2 text-xs text-[var(--color-muted)]">{f.hint}</p>
           {f.multiline ? (
-            <textarea
+            <ATextarea
               rows={3}
               value={values[f.key] ?? ""}
               onChange={(e) => setValues((v) => ({ ...v, [f.key]: e.target.value }))}
-              className="w-full rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm focus:border-[var(--color-primary)] focus:outline-none"
+              className="w-full"
             />
           ) : (
-            <input
+            <AInput
               value={values[f.key] ?? ""}
               onChange={(e) => setValues((v) => ({ ...v, [f.key]: e.target.value }))}
-              className="w-full rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm focus:border-[var(--color-primary)] focus:outline-none"
+              className="w-full"
             />
           )}
         </div>
       ))}
 
       <div className="flex items-center gap-3">
-        <button
+        <AButton
           type="button"
+          variant="primary"
+          size="md"
           onClick={() => void save()}
           disabled={saving}
-          className="rounded-[var(--radius-btn)] bg-[var(--color-primary)] px-6 py-2 text-sm font-medium text-white hover:bg-[var(--color-primary-hover)] disabled:opacity-60"
         >
           {saving ? "Сохраняем…" : "Сохранить шаблоны"}
-        </button>
+        </AButton>
         {note && <span className="text-sm text-[var(--color-body)]">{note}</span>}
       </div>
     </div>

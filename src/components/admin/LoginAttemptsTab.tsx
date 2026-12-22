@@ -12,6 +12,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useConfirm } from "./Feedback";
 import { parseStamp } from "@/lib/stamps";
+import { AButton } from "./glass-kit";
 
 interface LoginAttempt {
   id: number;
@@ -101,13 +102,14 @@ export function LoginAttemptsTab() {
             и кука посетителя (lk_vid). Записи старше суток удаляются автоматически.
           </p>
         </div>
-        <button
+        <AButton
           type="button"
+          variant="secondary"
+          size="sm"
           onClick={() => void load()}
-          className="rounded-lg border border-[var(--color-border)] px-3 py-1.5 text-sm hover:border-[var(--color-primary)] hover:text-[var(--color-primary)]"
         >
           Обновить
-        </button>
+        </AButton>
       </div>
 
       {error && (
@@ -161,15 +163,17 @@ export function LoginAttemptsTab() {
                     <span className="ml-1.5 text-[var(--color-muted)]">{it.country || "—"}</span>
                   </td>
                   <td className="p-2.5 text-xs">
-                    <button
+                    <AButton
                       type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="text-left"
                       onClick={() => setExpanded(expanded === it.id ? null : it.id)}
                       title={it.ua ? "Показать полный User-Agent" : undefined}
-                      className="text-left hover:text-[var(--color-primary)]"
                     >
                       {[it.browser, it.os, it.device].filter(Boolean).join(" · ") || "—"}
                       {it.ua && <span className="ml-1 text-[10px] text-[var(--color-muted)]">UA▾</span>}
-                    </button>
+                    </AButton>
                     {expanded === it.id && it.ua && (
                       <p className="mt-1 max-w-[320px] break-all rounded bg-[var(--color-bg-soft)] p-1.5 font-mono text-[10px] text-[var(--color-muted)]">
                         {it.ua}
@@ -203,14 +207,15 @@ export function LoginAttemptsTab() {
                     )}
                   </td>
                   <td className="p-2.5 text-right whitespace-nowrap">
-                    <button
+                    <AButton
                       type="button"
+                      variant="ghost"
+                      size="sm"
                       onClick={() => void blockIp(it.ip, true)}
-                      className="text-xs text-[var(--color-muted)] hover:text-red-600"
                       title="Добавить IP в блок-лист (закроет и витрину, и вход)"
                     >
                       блок
-                    </button>
+                    </AButton>
                   </td>
                 </tr>
               ))}

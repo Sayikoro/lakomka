@@ -39,8 +39,9 @@ import { ThemeToggle } from "@/components/admin/ThemeToggle";
 import { AdminFeedbackProvider } from "@/components/admin/Feedback";
 import { GlobalSearch } from "@/components/admin/GlobalSearch";
 import { ApiConnectionBanner } from "@/components/admin/ApiConnection";
-import { useAdminUiTheme } from "@/components/admin/AdminUiTheme";
+import { useAdminUiTheme, AdminUiProvider } from "@/components/admin/AdminUiTheme";
 import { AdminUiThemeToggle } from "@/components/admin/AdminUiThemeToggle";
+import { AButton } from "@/components/admin/glass-kit";
 import { GlassButton } from "@/components/liquid-glass/glass-button";
 import {
   IconAnalytics,
@@ -269,8 +270,11 @@ export default function AdminLayout({
   if (!checked && !isLoginPage) return <AuthSplash />;
   if (checked && !user && !isLoginPage) return <AuthSplash />;
 
-  /* Страница входа — без оболочки: форма сама занимает весь экран */
-  if (isLoginPage) return <>{children}</>;
+  /* Страница входа — без оболочки: форма сама занимает весь экран.
+   * Провайдер оформления всё равно нужен: форма входа рисуется
+   * стеклянными адаптерами (Task 177). */
+  if (isLoginPage)
+    return <AdminUiProvider uiTheme={uiTheme}>{children}</AdminUiProvider>;
 
   const isActive = (href: string, exact = false) =>
     exact ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
@@ -327,25 +331,32 @@ export default function AdminLayout({
                 const active = isActive(item.href);
                 const Icon = item.icon;
                 return (
-                  <Link
+                  <AButton
                     key={item.href}
-                    href={item.href}
-                    onClick={() => setMenuOpen(false)}
-                    aria-current={active ? "page" : undefined}
-                    className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition-colors ${
-                      active
-                        ? "bg-[var(--color-primary)] font-medium text-white shadow-sm"
-                        : "font-medium text-[var(--color-body)] hover:bg-[var(--color-bg-soft)] hover:text-[var(--color-heading)]"
-                    }`}
+                    asChild
+                    size="md"
+                    variant={active ? "primary" : "ghost"}
+                    className="w-full"
                   >
-                    <Icon
-                      className={`h-5 w-5 shrink-0 ${active ? "text-white" : "text-[var(--color-muted)]"}`}
-                    />
-                    <span className="flex-1 truncate">{item.label}</span>
-                    {item.href === "/admin/orders" && (
-                      <NewOrdersBadge onOrdersPage={isActive("/admin/orders")} />
-                    )}
-                  </Link>
+                    <Link
+                      href={item.href}
+                      onClick={() => setMenuOpen(false)}
+                      aria-current={active ? "page" : undefined}
+                      className={`flex w-full items-center justify-start gap-3 rounded-xl px-3 py-2.5 text-sm transition-colors ${
+                        active
+                          ? "bg-[var(--color-primary)] font-medium text-white shadow-sm"
+                          : "font-medium text-[var(--color-body)] hover:bg-[var(--color-bg-soft)] hover:text-[var(--color-heading)]"
+                      }`}
+                    >
+                      <Icon
+                        className={`h-5 w-5 shrink-0 ${active ? "text-white" : "text-[var(--color-muted)]"}`}
+                      />
+                      <span className="flex-1 truncate">{item.label}</span>
+                      {item.href === "/admin/orders" && (
+                        <NewOrdersBadge onOrdersPage={isActive("/admin/orders")} />
+                      )}
+                    </Link>
+                  </AButton>
                 );
               })}
             </div>
@@ -395,6 +406,7 @@ export default function AdminLayout({
   );
 
   return (
+    <AdminUiProvider uiTheme={uiTheme}>
     <div className="admin-scope min-h-screen bg-[var(--color-bg-soft)]">
       {/* Обои-градиент под стеклом (Task 176): виден только при
          html[data-admin-ui="glass"], display управляется из CSS. */}
@@ -418,14 +430,28 @@ export default function AdminLayout({
       <div className="lg:pl-64">
         {/* Верхняя панель: бургер (<lg), заголовок раздела, индикаторы, тема */}
         <header className="sticky top-0 z-30 flex h-16 items-center gap-2 border-b border-[var(--color-border)] bg-[var(--color-card)] px-3 sm:gap-3 sm:px-4 print:hidden lg:px-6">
-          <button
-            type="button"
-            onClick={() => setMenuOpen(true)}
-            aria-label="Открыть меню"
-            className="rounded-lg p-2 text-[var(--color-heading)] transition-colors hover:bg-[var(--color-bg-soft)] lg:hidden"
-          >
-            <IconMenu className="h-6 w-6" />
-          </button>
+          {/* Бургер (<lg): в стекле — настоящая стеклянная кнопка с
+             иконкой (docs/layout.md: транспортное действие — иконка с
+             aria-label), в классике — прежняя тихая кнопка. */}
+          {uiTheme === "glass" ? (
+            <GlassButton
+              size="md"
+              onClick={() => setMenuOpen(true)}
+              aria-label="Открыть меню"
+              className="w-10 !px-0 lg:hidden"
+            >
+              <IconMenu className="h-6 w-6" />
+            </GlassButton>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setMenuOpen(true)}
+              aria-label="Открыть меню"
+              className="rounded-lg p-2 text-[var(--color-heading)] transition-colors hover:bg-[var(--color-bg-soft)] lg:hidden"
+            >
+              <IconMenu className="h-6 w-6" />
+            </button>
+          )}
 
           <p className="min-w-0 flex-1 truncate text-[15px] font-semibold text-[var(--color-heading)] sm:flex-none">
             {pageTitle(pathname)}
@@ -502,7 +528,7 @@ export default function AdminLayout({
         <button
           type="button"
           onClick={() => setMenuOpen(true)}
-          className="flex flex-col items-center justify-center gap-0.5 py-2 text-[10px] font-medium text-[var(--color-muted)] transition-colors hover:text-[var(--color-heading)]"
+          className="admin-chrome-btn flex flex-col items-center justify-center gap-0.5 py-2 text-[10px] font-medium text-[var(--color-muted)] transition-colors hover:text-[var(--color-heading)]"
         >
           <IconMenu className="h-[22px] w-[22px]" />
           Ещё
@@ -510,5 +536,6 @@ export default function AdminLayout({
       </nav>
       </AdminFeedbackProvider>
     </div>
+    </AdminUiProvider>
   );
 }

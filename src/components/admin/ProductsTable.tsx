@@ -40,6 +40,8 @@ import type { AdminProduct } from "@/app/admin/products/page";
  * настройки колонок/плотности в localStorage */
 import { EmptyState, TableSkeleton } from "@/components/admin/TableStates";
 import { useTablePrefs } from "@/components/admin/useTablePrefs";
+/* Task 177: контролы — адаптеры стеклянной темы */
+import { AButton, ACheckbox, AInput, ASelect } from "./glass-kit";
 
 interface AdminCategory {
   id: number;
@@ -633,21 +635,20 @@ export function ProductsTable({ initialProducts, reload }: Props) {
   return (
     <div>
       <div className="mb-3 flex flex-wrap items-center gap-3">
-        <input
+        <AInput
           type="search"
           value={searchInput}
           onChange={(e) => setSearchInput(e.target.value)}
           placeholder="Поиск по названию или SKU"
-          className="w-full max-w-sm rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm focus:border-[var(--color-primary)] focus:outline-none"
+          className="w-full max-w-sm"
         />
-        <select
+        <ASelect
           value={filter}
           onChange={(e) => {
             setFilter(e.target.value as Filter);
             setSelected(new Set());
             setPage(1);
           }}
-          className="rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm"
         >
           <option value="all">Все</option>
           <option value="catalog">В каталоге</option>
@@ -660,37 +661,38 @@ export function ProductsTable({ initialProducts, reload }: Props) {
           <option value="recipe">Только конфеты</option>
           <option value="low_stock">Заканчиваются</option>
           <option value="deleted">Корзина</option>
-        </select>
+        </ASelect>
         <span className="text-sm text-[var(--color-muted)]">
           Найдено: {total ?? products.length}
           {fetching && <span className="ml-2 animate-pulse">обновляем…</span>}
         </span>
         <label className="ml-auto flex items-center gap-2 text-sm text-[var(--color-muted)]">
           <span className="hidden sm:inline">Сортировка</span>
-          <select
+          <ASelect
             value={sort}
             onChange={(e) => {
               setSort(e.target.value as SortKey);
               setPage(1);
             }}
             aria-label="Сортировка"
-            className="cursor-pointer rounded-lg border border-[var(--color-border)] bg-[var(--color-card)] px-3 py-2 text-sm text-[var(--color-heading)] focus:border-[var(--color-primary)] focus:outline-none"
+            className="cursor-pointer"
           >
             {SORT_OPTIONS.map((o) => (
               <option key={o.value} value={o.value}>
                 {o.label}
               </option>
             ))}
-          </select>
+          </ASelect>
         </label>
         {/* Task 167 (п.15): плотность строк — компактный режим вмещает вдвое больше строк */}
-        <button
+        <AButton
           type="button"
           data-testid="density-toggle"
           onClick={() => tablePrefs.setDensity(compact ? "comfortable" : "compact")}
           title={compact ? "Переключить на обычную плотность строк" : "Компактные строки — больше строк на экране"}
           aria-pressed={compact}
-          className="rounded-lg border border-[var(--color-border)] p-2 text-[var(--color-muted)] transition-colors hover:border-[var(--color-primary)] hover:text-[var(--color-primary)]"
+          variant="secondary"
+          size="sm"
         >
           {compact ? (
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
@@ -706,22 +708,24 @@ export function ProductsTable({ initialProducts, reload }: Props) {
             </svg>
           )}
           <span className="sr-only">Плотность строк</span>
-        </button>
+        </AButton>
         {/* Task 167 (п.9): какие колонки показывать (запоминается в браузере) */}
         <div ref={colsWrapRef} className="relative">
-          <button
+          <AButton
             type="button"
             data-testid="cols-toggle"
             onClick={() => setColsOpen((o) => !o)}
             aria-expanded={colsOpen}
-            className="flex items-center gap-1.5 rounded-lg border border-[var(--color-border)] px-2.5 py-2 text-sm text-[var(--color-muted)] transition-colors hover:border-[var(--color-primary)] hover:text-[var(--color-primary)]"
+            variant="secondary"
+            size="sm"
+            className="flex items-center gap-1.5"
           >
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <rect x="3" y="3" width="18" height="18" rx="2" />
               <line x1="9.5" y1="3" x2="9.5" y2="21" />
             </svg>
             Колонки
-          </button>
+          </AButton>
           {colsOpen && (
             <div
               data-testid="cols-menu"
@@ -736,8 +740,7 @@ export function ProductsTable({ initialProducts, reload }: Props) {
                   key={c.key}
                   className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-[var(--color-body)] hover:bg-[var(--color-bg-soft)]"
                 >
-                  <input
-                    type="checkbox"
+                  <ACheckbox
                     checked={!hiddenCols.has(c.key)}
                     onChange={() => tablePrefs.toggleColumn(c.key)}
                     className="accent-[var(--color-primary)]"
@@ -877,12 +880,14 @@ export function ProductsTable({ initialProducts, reload }: Props) {
           )}
 
           {hasFilters && (
-            <button
+            <AButton
               onClick={resetFilters}
-              className="mt-5 w-full rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm text-[var(--color-muted)] transition-colors hover:border-[var(--color-primary)] hover:text-[var(--color-primary)]"
+              variant="secondary"
+              size="md"
+              className="mt-5 w-full"
             >
               Сбросить фильтры
-            </button>
+            </AButton>
           )}
         </div>
       )}
@@ -914,86 +919,94 @@ export function ProductsTable({ initialProducts, reload }: Props) {
             Выбрано: {selected.size}
           </span>
           {/* Task 131: PDF по выбранным подаркам — первая кнопка панели */}
-          <button
+          <AButton
             data-testid="pdf-btn"
             disabled={pdfBusy}
             onClick={exportProductsPdf}
-            className="rounded-lg bg-[var(--color-primary)] px-3 py-1.5 font-medium text-white hover:opacity-90 disabled:opacity-50"
+            variant="primary"
+            size="sm"
           >
             {pdfBusy ? "Формируем…" : "Сформировать PDF"}
-          </button>
+          </AButton>
           <span className="mx-1 h-5 w-px bg-[var(--color-border)]" />
-          <button
+          <AButton
             disabled={bulkBusy}
             onClick={() => bulkAction("status", { is_published: 1 })}
-            className="rounded-lg border border-[var(--color-border)] px-2.5 py-1.5 hover:border-[var(--color-primary)] disabled:opacity-50"
+            variant="secondary"
+            size="sm"
           >
             Опубликовать
-          </button>
-          <button
+          </AButton>
+          <AButton
             disabled={bulkBusy}
             onClick={() => bulkAction("status", { is_published: 0 })}
-            className="rounded-lg border border-[var(--color-border)] px-2.5 py-1.5 hover:border-[var(--color-primary)] disabled:opacity-50"
+            variant="secondary"
+            size="sm"
           >
             Скрыть
-          </button>
-          <button
+          </AButton>
+          <AButton
             disabled={bulkBusy}
             onClick={() => bulkAction("status", { show_in_catalog: 1 })}
-            className="rounded-lg border border-[var(--color-border)] px-2.5 py-1.5 hover:border-[var(--color-primary)] disabled:opacity-50"
+            variant="secondary"
+            size="sm"
           >
             В каталог
-          </button>
-          <button
+          </AButton>
+          <AButton
             disabled={bulkBusy}
             onClick={() => bulkAction("status", { show_in_catalog: 0 })}
-            className="rounded-lg border border-[var(--color-border)] px-2.5 py-1.5 hover:border-[var(--color-primary)] disabled:opacity-50"
+            variant="secondary"
+            size="sm"
           >
             Из каталога
-          </button>
+          </AButton>
           <span className="mx-1 h-5 w-px bg-[var(--color-border)]" />
-          <select
+          <ASelect
             value={bulkCategoryId}
             onChange={(e) => setBulkCategoryId(e.target.value)}
-            className="rounded-lg border border-[var(--color-border)] px-2 py-1.5"
             aria-label="Категория для массовой смены"
           >
             <option value="">Категория…</option>
             {(categories ?? []).map((c) => (
               <option key={c.id} value={String(c.id)}>{c.name}</option>
             ))}
-          </select>
-          <button
+          </ASelect>
+          <AButton
             disabled={bulkBusy || bulkCategoryId === ""}
             onClick={() => bulkAction("category", bulkCategoryId)}
-            className="rounded-lg border border-[var(--color-border)] px-2.5 py-1.5 hover:border-[var(--color-primary)] disabled:opacity-50"
+            variant="secondary"
+            size="sm"
           >
             Применить категорию
-          </button>
+          </AButton>
           <span className="mx-1 h-5 w-px bg-[var(--color-border)]" />
-          <input
+          <AInput
             type="number"
             value={bulkPricePercent}
             onChange={(e) => setBulkPricePercent(e.target.value)}
             placeholder="±%"
             aria-label="Процент изменения цены"
-            className="w-20 rounded-lg border border-[var(--color-border)] px-2 py-1.5"
+            compact
+            className="w-20"
           />
-          <button
+          <AButton
             disabled={bulkBusy || bulkPricePercent === "" || Number(bulkPricePercent) === 0}
             onClick={() => bulkAction("price_percent", Number(bulkPricePercent))}
-            className="rounded-lg border border-[var(--color-border)] px-2.5 py-1.5 hover:border-[var(--color-primary)] disabled:opacity-50"
+            variant="secondary"
+            size="sm"
           >
             Изменить цены
-          </button>
+          </AButton>
           <span className="mx-1 h-5 w-px bg-[var(--color-border)]" />
-          <button
+          <AButton
             disabled={bulkBusy}
             onClick={() => bulkAction("delete", null)}
-            className="rounded-lg border border-red-200 px-2.5 py-1.5 text-red-600 hover:bg-red-50 disabled:opacity-50"
+            variant="danger"
+            size="sm"
           >
             Удалить выбранные
-          </button>
+          </AButton>
           <button
             onClick={() => setSelected(new Set())}
             className="ml-auto text-xs text-[var(--color-muted)] underline"
@@ -1029,6 +1042,8 @@ export function ProductsTable({ initialProducts, reload }: Props) {
                     }}
                     className="accent-[var(--color-primary)]"
                   />
+                  {/* Task 177: нативный — адаптер ACheckbox не пробрасывает
+                      aria-label, у «выбрать всё» доступное имя обязательно */}
                 </th>
               )}
               <th className={`sticky top-0 z-10 border-b border-[var(--color-border)] bg-[var(--color-card)] ${cellCls}`}>Название</th>
@@ -1128,7 +1143,7 @@ export function ProductsTable({ initialProducts, reload }: Props) {
                   <td className={`text-right ${cellCls}`}>
                     {/* Task 157: inline-правка цены/остатка (была ранее) + коммит по Enter
                         и aria-label — раньше сохранение было только по клику мимо поля. */}
-                    <input
+                    <AInput
                       type="number"
                       aria-label="Цена, ₽"
                       value={Math.round(p.price_kopecks / 100)}
@@ -1139,13 +1154,15 @@ export function ProductsTable({ initialProducts, reload }: Props) {
                         if (newKopecks !== (editBase.current[p.id]?.price ?? p.price_kopecks)) patch(p.id, { price_kopecks: newKopecks });
                       }}
                       onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }}
-                      className="w-24 rounded border border-[var(--color-border)] px-2 py-1 text-right text-sm"
+                      compact
+                      className="w-24"
+                      inputClassName="text-right"
                     />
                   </td>
                   )}
                   {!hiddenCols.has("stock") && (
                   <td className={`text-right ${cellCls}`}>
-                    <input
+                    <AInput
                       type="number"
                       aria-label="Остаток, шт"
                       value={p.stock_qty}
@@ -1156,7 +1173,9 @@ export function ProductsTable({ initialProducts, reload }: Props) {
                         if (newStock !== (editBase.current[p.id]?.stock ?? p.stock_qty)) patch(p.id, { stock_qty: newStock });
                       }}
                       onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }}
-                      className="w-20 rounded border border-[var(--color-border)] px-2 py-1 text-right text-sm"
+                      compact
+                      className="w-20"
+                      inputClassName="text-right"
                     />
                   </td>
                   )}
@@ -1165,8 +1184,7 @@ export function ProductsTable({ initialProducts, reload }: Props) {
                       {isRecipe ? (
                         <span className="text-xs text-[var(--color-muted)]">—</span>
                       ) : (
-                        <input
-                          type="checkbox"
+                        <ACheckbox
                           checked={p.show_in_catalog === 1}
                           onChange={(e) => patch(p.id, { show_in_catalog: e.target.checked ? 1 : 0 })}
                           className="accent-[var(--color-primary)]"
@@ -1176,8 +1194,7 @@ export function ProductsTable({ initialProducts, reload }: Props) {
                   )}
                   {!hiddenCols.has("published") && (
                     <td className={`text-center ${cellCls}`}>
-                      <input
-                        type="checkbox"
+                      <ACheckbox
                         checked={p.is_published === 1}
                         onChange={(e) => patch(p.id, { is_published: e.target.checked ? 1 : 0 })}
                         className="accent-[var(--color-primary)]"
@@ -1333,14 +1350,15 @@ export function ProductsTable({ initialProducts, reload }: Props) {
                       </Link>
                     )}
                     {hasFilters && (
-                      <button
+                      <AButton
                         type="button"
                         data-testid="empty-reset-filters"
                         onClick={resetFilters}
-                        className="rounded-lg border border-[var(--color-border)] px-4 py-2 text-sm text-[var(--color-muted)] transition-colors hover:border-[var(--color-primary)] hover:text-[var(--color-primary)]"
+                        variant="secondary"
+                        size="md"
                       >
                         Сбросить фильтры
-                      </button>
+                      </AButton>
                     )}
                   </EmptyState>
                 </td>
@@ -1362,74 +1380,75 @@ export function ProductsTable({ initialProducts, reload }: Props) {
             {total !== null && ` · всего ${total}`}
           </span>
           <div className="flex items-center gap-1">
-            <button
+            <AButton
               type="button"
               disabled={page <= 1 || fetching}
               onClick={() => setPage(1)}
               aria-label="Первая страница"
-              className="rounded-lg border border-[var(--color-border)] px-2.5 py-1.5 text-sm disabled:opacity-40 hover:border-[var(--color-primary)]"
+              variant="secondary"
+              size="sm"
             >
               «
-            </button>
-            <button
+            </AButton>
+            <AButton
               type="button"
               disabled={page <= 1 || fetching}
               onClick={() => setPage(page - 1)}
               aria-label="Предыдущая страница"
-              className="rounded-lg border border-[var(--color-border)] px-2.5 py-1.5 text-sm disabled:opacity-40 hover:border-[var(--color-primary)]"
+              variant="secondary"
+              size="sm"
             >
               ‹
-            </button>
+            </AButton>
             {pageNumbers(page, pages).map((n) => (
-              <button
+              <AButton
                 key={n}
                 type="button"
                 disabled={fetching}
                 onClick={() => setPage(n)}
                 aria-current={n === page ? "page" : undefined}
-                className={`min-w-[34px] rounded-lg border px-2 py-1.5 text-sm transition-colors ${
-                  n === page
-                    ? "border-[var(--color-primary)] bg-[var(--color-primary)] text-white"
-                    : "border-[var(--color-border)] hover:border-[var(--color-primary)]"
-                }`}
+                variant={n === page ? "primary" : "secondary"}
+                size="sm"
+                className="min-w-[34px]"
               >
                 {n}
-              </button>
+              </AButton>
             ))}
-            <button
+            <AButton
               type="button"
               disabled={page >= pages || fetching}
               onClick={() => setPage(page + 1)}
               aria-label="Следующая страница"
-              className="rounded-lg border border-[var(--color-border)] px-2.5 py-1.5 text-sm disabled:opacity-40 hover:border-[var(--color-primary)]"
+              variant="secondary"
+              size="sm"
             >
               ›
-            </button>
-            <button
+            </AButton>
+            <AButton
               type="button"
               disabled={page >= pages || fetching}
               onClick={() => setPage(pages)}
               aria-label="Последняя страница"
-              className="rounded-lg border border-[var(--color-border)] px-2.5 py-1.5 text-sm disabled:opacity-40 hover:border-[var(--color-primary)]"
+              variant="secondary"
+              size="sm"
             >
               »
-            </button>
+            </AButton>
           </div>
           <label className="flex items-center gap-2 text-sm text-[var(--color-muted)]">
             На странице
-            <select
+            <ASelect
               value={perPage}
               onChange={(e) => {
                 setPerPage(Number(e.target.value) || 20);
                 setPage(1);
               }}
               aria-label="Товаров на странице"
-              className="rounded-lg border border-[var(--color-border)] px-2 py-1.5 text-sm"
             >
               {[20, 50, 100, 200].map((n) => (
                 <option key={n} value={n}>{n}</option>
               ))}
-            </select>
+            </ASelect>
           </label>
         </div>
       )}

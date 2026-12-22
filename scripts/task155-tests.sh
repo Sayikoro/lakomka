@@ -71,8 +71,10 @@ grep -q "cursor-pointer" src/components/cart/CartDrawer.tsx \
   && ok "CartDrawer cursor-pointer на месте" || bad "CartDrawer потерял cursor-pointer"
 grep -q "cursor-pointer" src/components/layout/Header.tsx \
   && ok "Header cursor-pointer на месте" || bad "Header потерял cursor-pointer"
-grep -q "disabled:cursor-not-allowed" src/components/admin/SiteUpdateTab.tsx \
-  && ok "disabled:cursor-not-allowed (админка) на месте" || bad "админный disabled:cursor-* потерян"
+# Task 177: админские кнопки — через AButton (glass-kit); курсор
+# disabled живёт в BTN_CLASSIC адаптера (в стекле — сам GlassButton).
+grep -q "disabled:cursor-not-allowed" src/components/admin/glass-kit.tsx \
+  && ok "disabled:cursor-not-allowed (админка, BTN_CLASSIC) на месте" || bad "админный disabled:cursor-* потерян"
 
 echo ""
 echo "ИТОГО: PASS=$PASS FAIL=$FAIL"

@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import Image from "next/image";
 import { MediaGallery, type GalleryPick } from "@/components/admin/MediaGallery";
+import { AButton, AInput, ATextarea } from "./glass-kit";
 
 export interface MediaItem {
   id: number;
@@ -106,6 +107,9 @@ export function MediaUploader({ productId, initial }: Props) {
   }
 
   /* ============ ЗАГРУЗКА ВИДЕО-ФАЙЛА ============ */
+  /* Тип ответа видео-загрузки (раньше был any — приведён к явному,
+     поведение не менялось) */
+  type VideoUploadBody = { error?: string; data: MediaItem & { optimized?: string } };
   async function uploadVideoFile(file: File) {
     setError(null);
     setUploadingVid(true);
@@ -114,7 +118,7 @@ export function MediaUploader({ productId, initial }: Props) {
       const fd = new FormData();
       fd.append("file", file);
 
-      const res = await new Promise<{ ok: boolean; status: number; body: any }>(
+      const res = await new Promise<{ ok: boolean; status: number; body: VideoUploadBody | null }>(
         (resolve, reject) => {
           const xhr = new XMLHttpRequest();
           xhr.open("POST", `${apiUrl}/admin/products/${productId}/media/video-upload`);
@@ -123,7 +127,7 @@ export function MediaUploader({ productId, initial }: Props) {
             if (e.lengthComputable) setVidPct(Math.round((e.loaded / e.total) * 100));
           };
           xhr.onload = () => {
-            let body: any = null;
+            let body: VideoUploadBody | null = null;
             try { body = JSON.parse(xhr.responseText); } catch {}
             resolve({ ok: xhr.status >= 200 && xhr.status < 300, status: xhr.status, body });
           };
@@ -137,7 +141,7 @@ export function MediaUploader({ productId, initial }: Props) {
         return;
       }
       if (res.body?.data?.optimized) setOptNote(res.body.data.optimized);
-      setItems((list) => reindex([...list, res.body.data]));
+      setItems((list) => reindex([...list, res.body!.data]));
     } catch {
       setError("Ошибка сети при загрузке видео");
     } finally {
@@ -349,38 +353,43 @@ export function MediaUploader({ productId, initial }: Props) {
           </span>
         </h2>
         <div className="flex flex-wrap gap-2">
-          <button
+          <AButton
             type="button"
             onClick={() => imgInputRef.current?.click()}
             disabled={uploadingImg}
-            className="rounded-[var(--radius-btn)] bg-[var(--color-primary)] px-4 py-1.5 text-xs font-medium text-white hover:bg-[var(--color-primary-hover)] disabled:opacity-60"
+            size="sm"
+            variant="primary"
           >
             {uploadingImg ? "…" : "+ Картинка"}
-          </button>
-          <button
+          </AButton>
+          <AButton
             type="button"
             onClick={() => vidInputRef.current?.click()}
             disabled={uploadingVid}
-            className="rounded-[var(--radius-btn)] border-2 border-[var(--color-primary)] px-4 py-1.5 text-xs font-medium text-[var(--color-primary)] hover:bg-[var(--color-primary)] hover:text-white disabled:opacity-60"
+            size="sm"
+            variant="secondary"
+            className="text-[var(--color-primary)] hover:bg-[var(--color-primary)] hover:text-white"
           >
             {uploadingVid ? `${vidPct}%` : "+ Видео"}
-          </button>
-          <button
+          </AButton>
+          <AButton
             type="button"
             onClick={() => setGalleryOpen(true)}
             disabled={attaching}
             title="Выбрать готовые файлы из медиа-галереи сайта (папка /uploads) — без повторной загрузки"
-            className="rounded-[var(--radius-btn)] border border-[var(--color-border)] px-4 py-1.5 text-xs font-medium text-[var(--color-body)] hover:border-[var(--color-primary)] disabled:opacity-60"
+            size="sm"
+            variant="secondary"
           >
             {attaching ? "Добавляем…" : "🖼 Из галереи"}
-          </button>
-          <button
+          </AButton>
+          <AButton
             type="button"
             onClick={() => setUrlModalOpen(true)}
-            className="rounded-[var(--radius-btn)] border border-[var(--color-border)] px-4 py-1.5 text-xs font-medium text-[var(--color-body)] hover:border-[var(--color-primary)]"
+            size="sm"
+            variant="secondary"
           >
             + URL видео
-          </button>
+          </AButton>
           <input
             ref={imgInputRef}
             type="file"
@@ -569,31 +578,31 @@ export function MediaUploader({ productId, initial }: Props) {
               Виден поисковикам и экранным дикторам. Пустое поле — сервер
               вернёт автоматический текст вида «Товар — фото N».
             </p>
-            <textarea
+            <ATextarea
               autoFocus
               rows={3}
               value={altModal.value}
               onChange={(e) => setAltModal({ ...altModal, value: e.target.value })}
               placeholder="Опишите, что на картинке"
-              className="mb-3 w-full rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm focus:border-[var(--color-primary)] focus:outline-none"
+              className="mb-3 w-full"
             />
             <div className="flex justify-end gap-2">
-              <button
+              <AButton
                 type="button"
                 onClick={() => setAltModal(null)}
-                className="rounded-[var(--radius-btn)] border border-[var(--color-border)] px-4 py-2 text-sm"
+                variant="secondary"
               >
                 Отмена
-              </button>
-              <button
+              </AButton>
+              <AButton
                 type="button"
                 disabled={savingAlt}
                 onClick={saveAlt}
                 data-testid="alt-save"
-                className="rounded-[var(--radius-btn)] bg-[var(--color-primary)] px-4 py-2 text-sm text-white disabled:opacity-50"
+                variant="primary"
               >
                 {savingAlt ? "…" : "Сохранить"}
-              </button>
+              </AButton>
             </div>
           </div>
         </div>
@@ -610,13 +619,13 @@ export function MediaUploader({ productId, initial }: Props) {
             <p className="mb-3 text-xs text-[var(--color-muted)]">
               YouTube, VK Video, RuTube или прямой URL .mp4
             </p>
-            <input
+            <AInput
               type="url"
               autoFocus
               value={urlDraft}
               onChange={(e) => setUrlDraft(e.target.value)}
               placeholder="https://youtu.be/..."
-              className="mb-3 w-full rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm focus:border-[var(--color-primary)] focus:outline-none"
+              className="mb-3 w-full"
             />
             {urlDraft && (
               <p className="mb-3 text-xs text-green-700">
@@ -624,21 +633,21 @@ export function MediaUploader({ productId, initial }: Props) {
               </p>
             )}
             <div className="flex justify-end gap-2">
-              <button
+              <AButton
                 type="button"
                 onClick={() => setUrlModalOpen(false)}
-                className="rounded-[var(--radius-btn)] border border-[var(--color-border)] px-4 py-2 text-sm"
+                variant="secondary"
               >
                 Отмена
-              </button>
-              <button
+              </AButton>
+              <AButton
                 type="button"
                 disabled={!urlDraft || savingUrl}
                 onClick={addVideoUrl}
-                className="rounded-[var(--radius-btn)] bg-[var(--color-primary)] px-4 py-2 text-sm text-white disabled:opacity-50"
+                variant="primary"
               >
                 {savingUrl ? "…" : "Добавить"}
-              </button>
+              </AButton>
             </div>
           </div>
         </div>

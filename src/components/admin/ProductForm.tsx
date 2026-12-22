@@ -6,6 +6,7 @@ import Image from "next/image";
 import { MediaGallery, type GalleryPick } from "@/components/admin/MediaGallery";
 import type { Category } from "@/lib/product-api";
 import type { ProductType } from "@/lib/types";
+import { AButton, ACheckbox, AInput, ASelect, ATextarea } from "./glass-kit";
 
 export interface ProductFormValues {
   id?: number;
@@ -287,8 +288,7 @@ export function ProductForm({ mode, initial }: Props) {
     finally { setSaving(false); }
   }
 
-  const input =
-    "w-full rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm focus:border-[var(--color-primary)] focus:outline-none";
+  /* Task 177: классы полей переехали в адаптеры glass-kit (inputCls) */
   const label = "mb-1 block text-sm font-medium text-[var(--color-heading)]";
 
   return (
@@ -301,64 +301,60 @@ export function ProductForm({ mode, initial }: Props) {
           <span>
             Восстановлен несохранённый черновик этой формы (автосохранение).
           </span>
-          <button
+          <AButton
             type="button"
             onClick={discardDraft}
+            variant="ghost"
+            size="sm"
             className="shrink-0 underline underline-offset-2 hover:no-underline"
           >
             Сбросить черновик
-          </button>
+          </AButton>
         </div>
       )}
       {/* Тип */}
       <div>
         <label className={label}>Тип товара</label>
         <div className="grid gap-2 sm:grid-cols-3">
-          <button
+          <AButton
             type="button"
             onClick={() => setType("simple")}
             disabled={mode === "edit"}
-            className={`rounded-lg border-2 px-3 py-2 text-left text-sm transition disabled:opacity-50 ${
-              form.type === "simple"
-                ? "border-[var(--color-primary)] bg-[var(--color-primary)] text-white"
-                : "border-[var(--color-border)] bg-[var(--color-card)] hover:border-[var(--color-primary)]"
-            }`}
+            size="md"
+            variant={form.type === "simple" ? "primary" : "secondary"}
+            className="text-left"
           >
             <div className="font-medium">Простой</div>
             <div className={`text-xs ${form.type === "simple" ? "text-white/80" : "text-[var(--color-muted)]"}`}>
               Чай, самовар — продаётся отдельно
             </div>
-          </button>
-          <button
+          </AButton>
+          <AButton
             type="button"
             onClick={() => setType("bundle")}
             disabled={mode === "edit"}
-            className={`rounded-lg border-2 px-3 py-2 text-left text-sm transition disabled:opacity-50 ${
-              form.type === "bundle"
-                ? "border-[var(--color-primary)] bg-[var(--color-primary)] text-white"
-                : "border-[var(--color-border)] bg-[var(--color-card)] hover:border-[var(--color-primary)]"
-            }`}
+            size="md"
+            variant={form.type === "bundle" ? "primary" : "secondary"}
+            className="text-left"
           >
             <div className="font-medium">Набор</div>
             <div className={`text-xs ${form.type === "bundle" ? "text-white/80" : "text-[var(--color-muted)]"}`}>
               Подарок из нескольких позиций
             </div>
-          </button>
-          <button
+          </AButton>
+          <AButton
             type="button"
             onClick={() => setType("recipe")}
             disabled={mode === "edit"}
-            className={`rounded-lg border-2 px-3 py-2 text-left text-sm transition disabled:opacity-50 ${
-              form.type === "recipe"
-                ? "border-[var(--color-primary)] bg-[var(--color-primary)] text-white"
-                : "border-[var(--color-border)] bg-[var(--color-card)] hover:border-[var(--color-primary)]"
-            }`}
+            size="md"
+            variant={form.type === "recipe" ? "primary" : "secondary"}
+            className="text-left"
           >
             <div className="font-medium">Часть набора</div>
             <div className={`text-xs ${form.type === "recipe" ? "text-white/80" : "text-[var(--color-muted)]"}`}>
               Конфета или компонент состава набора, не в каталоге
             </div>
-          </button>
+          </AButton>
         </div>
         {mode === "edit" && (
           <p className="mt-1 text-xs text-[var(--color-muted)]">
@@ -370,18 +366,18 @@ export function ProductForm({ mode, initial }: Props) {
       {/* Название */}
       <div>
         <label className={label}>Название *</label>
-        <input required value={form.name} onChange={(e) => set("name", e.target.value)} className={input} />
+        <AInput required value={form.name} onChange={(e) => set("name", e.target.value)} />
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
           <label className={label}>Slug</label>
-          <input value={form.slug} onChange={(e) => set("slug", e.target.value)}
-            placeholder="оставь пустым — сгенерируется" className={input} />
+          <AInput value={form.slug} onChange={(e) => set("slug", e.target.value)}
+            placeholder="оставь пустым — сгенерируется" />
         </div>
         <div>
           <label className={label}>SKU / Артикул</label>
-          <input value={form.sku} onChange={(e) => set("sku", e.target.value)} className={input} />
+          <AInput value={form.sku} onChange={(e) => set("sku", e.target.value)} />
         </div>
       </div>
 
@@ -389,17 +385,16 @@ export function ProductForm({ mode, initial }: Props) {
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
           <label className={label}>Категория</label>
-          <select
+          <ASelect
             value={form.category_id ?? ""}
             onChange={(e) => set("category_id", e.target.value === "" ? null : Number(e.target.value))}
-            className={input}
             data-testid="product-category"
           >
             <option value="">— без категории —</option>
             {categories.map((c) => (
               <option key={c.id} value={c.id}>{c.name}</option>
             ))}
-          </select>
+          </ASelect>
           {categories.length === 0 && (
             <p className="mt-1 text-xs text-[var(--color-muted)]">
               Категории не загрузились — список будет доступен позже
@@ -408,48 +403,45 @@ export function ProductForm({ mode, initial }: Props) {
         </div>
         <div>
           <label className={label}>Производитель</label>
-          <input value={form.manufacturer} onChange={(e) => set("manufacturer", e.target.value)}
-            placeholder="Например, Конти" className={input} />
+          <AInput value={form.manufacturer} onChange={(e) => set("manufacturer", e.target.value)}
+            placeholder="Например, Конти" />
         </div>
       </div>
 
       <div>
         <label className={label}>Описание</label>
-        <textarea value={form.description} onChange={(e) => set("description", e.target.value)}
-          rows={4} placeholder="Состав, вес, особенности…" className={input} />
+        <ATextarea value={form.description} onChange={(e) => set("description", e.target.value)}
+          rows={4} placeholder="Состав, вес, особенности…" />
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
           <label className={label}>Цена (₽)</label>
-          <input type="number" min={0}
+          <AInput type="number" min={0}
             value={Math.round(form.price_kopecks / 100)}
-            onChange={(e) => set("price_kopecks", (Number(e.target.value) || 0) * 100)}
-            className={input} />
+            onChange={(e) => set("price_kopecks", (Number(e.target.value) || 0) * 100)} />
         </div>
         <div>
           <label className={label}>Остаток (шт.)</label>
-          <input type="number" min={0}
+          <AInput type="number" min={0}
             value={form.stock_qty}
-            onChange={(e) => set("stock_qty", Number(e.target.value) || 0)}
-            className={input} />
+            onChange={(e) => set("stock_qty", Number(e.target.value) || 0)} />
         </div>
       </div>
 
       {form.type === "bundle" && (
         <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-bg-soft)] p-4">
           <label className={label}>Граммовка рецепта</label>
-          <select
+          <ASelect
             value={form.recipe_weight_g ?? ""}
             onChange={(e) =>
               set("recipe_weight_g", e.target.value === "" ? null : Number(e.target.value))
             }
-            className={input}
           >
             {RECIPE_WEIGHT_OPTIONS.map((o) => (
               <option key={o.value} value={o.value}>{o.label}</option>
             ))}
-          </select>
+          </ASelect>
           <p className="mt-1 text-xs text-[var(--color-muted)]">
             {mode === "create"
               ? "После создания состав набора автоматически заполнится конфетами из рецепта."
@@ -464,12 +456,14 @@ export function ProductForm({ mode, initial }: Props) {
         className="rounded-lg border border-[var(--color-border)] bg-[var(--color-bg-soft)]"
         data-testid="seo-panel"
       >
-        <button
+        <AButton
           type="button"
           onClick={() => setSeoOpen((v) => !v)}
           aria-expanded={seoOpen}
           data-testid="seo-panel-toggle"
-          className="flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-3 text-left"
+          variant="ghost"
+          size="md"
+          className="flex w-full cursor-pointer items-center justify-between gap-3 text-left"
         >
           <span className="text-sm font-medium text-[var(--color-heading)]">
             SEO — для поисковиков (Яндекс, Google)
@@ -501,18 +495,17 @@ export function ProductForm({ mode, initial }: Props) {
           >
             <path d="M4 6l4 4 4-4" />
           </svg>
-        </button>
+        </AButton>
 
         {seoOpen && (
           <div className="space-y-3 border-t border-[var(--color-border)] p-4" data-testid="seo-panel-content">
             <div>
               <label className={label}>SEO-заголовок (title)</label>
-              <input
+              <AInput
                 value={form.meta_title}
                 onChange={(e) => set("meta_title", e.target.value)}
                 placeholder="Оставь пустым — возьмётся название товара"
                 maxLength={255}
-                className={input}
               />
               <p className="mt-1 text-xs text-[var(--color-muted)]">
                 Показывается во вкладке браузера и в поисковой выдаче. Оптимально до 60 символов ({form.meta_title.length}/60).
@@ -520,13 +513,12 @@ export function ProductForm({ mode, initial }: Props) {
             </div>
             <div>
               <label className={label}>SEO-описание (description)</label>
-              <textarea
+              <ATextarea
                 value={form.meta_description}
                 onChange={(e) => set("meta_description", e.target.value)}
                 rows={2}
                 placeholder="Оставь пустым — возьмётся описание товара"
                 maxLength={1000}
-                className={input}
               />
               <p className="mt-1 text-xs text-[var(--color-muted)]">
                 Сниппет под ссылкой в поисковой выдаче. Оптимально до 160 символов ({form.meta_description.length}/160).
@@ -541,44 +533,43 @@ export function ProductForm({ mode, initial }: Props) {
         <div className="space-y-3">
           <div>
             <label className={label}>Материал упаковки</label>
-            <select
+            <ASelect
               value={form.packaging_material}
               onChange={(e) => set("packaging_material", e.target.value)}
-              className={input}
             >
               {PACKAGING_OPTIONS.map((o) => (
                 <option key={o.value} value={o.value}>{o.label}</option>
               ))}
-            </select>
+            </ASelect>
           </div>
           <div>
             <label className={label}>Вес (г)</label>
-            <input type="number" min={0}
+            <AInput type="number" min={0}
               value={form.weight_g ?? ""}
               onChange={(e) => set("weight_g", e.target.value === "" ? null : Number(e.target.value))}
-              placeholder="например, 1500" className={input} />
+              placeholder="например, 1500" />
           </div>
           <div className="grid grid-cols-3 gap-2">
             <div>
               <label className={label}>Длина (см)</label>
-              <input type="number" min={0} step="0.1"
+              <AInput type="number" min={0} step="0.1"
                 value={form.length_cm ?? ""}
                 onChange={(e) => set("length_cm", e.target.value === "" ? null : Number(e.target.value))}
-                placeholder="0" className={input} />
+                placeholder="0" />
             </div>
             <div>
               <label className={label}>Ширина (см)</label>
-              <input type="number" min={0} step="0.1"
+              <AInput type="number" min={0} step="0.1"
                 value={form.width_cm ?? ""}
                 onChange={(e) => set("width_cm", e.target.value === "" ? null : Number(e.target.value))}
-                placeholder="0" className={input} />
+                placeholder="0" />
             </div>
             <div>
               <label className={label}>Высота (см)</label>
-              <input type="number" min={0} step="0.1"
+              <AInput type="number" min={0} step="0.1"
                 value={form.height_cm ?? ""}
                 onChange={(e) => set("height_cm", e.target.value === "" ? null : Number(e.target.value))}
-                placeholder="0" className={input} />
+                placeholder="0" />
             </div>
           </div>
         </div>
@@ -587,7 +578,7 @@ export function ProductForm({ mode, initial }: Props) {
       <div className="flex flex-wrap gap-6">
         {form.type !== "recipe" && (
           <label className="flex cursor-pointer items-center gap-2 text-sm">
-            <input type="checkbox" checked={form.show_in_catalog === 1}
+            <ACheckbox checked={form.show_in_catalog === 1}
               onChange={(e) => set("show_in_catalog", e.target.checked ? 1 : 0)}
               className="accent-[var(--color-primary)]" />
             Показывать в каталоге
@@ -599,7 +590,7 @@ export function ProductForm({ mode, initial }: Props) {
           </p>
         )}
         <label className="flex cursor-pointer items-center gap-2 text-sm">
-          <input type="checkbox" checked={form.is_published === 1}
+          <ACheckbox checked={form.is_published === 1}
             onChange={(e) => set("is_published", e.target.checked ? 1 : 0)}
             className="accent-[var(--color-primary)]" />
           Опубликован
@@ -610,13 +601,14 @@ export function ProductForm({ mode, initial }: Props) {
         <div>
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
             <label className={label}>Медиа товара (можно выбрать позже)</label>
-            <button
+            <AButton
               type="button"
               onClick={() => setGalleryOpen(true)}
-              className="rounded-[var(--radius-btn)] border border-[var(--color-border)] px-4 py-1.5 text-xs font-medium text-[var(--color-body)] hover:border-[var(--color-primary)]"
+              variant="secondary"
+              size="sm"
             >
               🖼 Выбрать из медиа-галереи
-            </button>
+            </AButton>
           </div>
           <p className="mb-2 text-xs text-[var(--color-muted)]">
             Картинки и видео, уже загруженные на сайт (в том числе с других товаров).
@@ -667,10 +659,9 @@ export function ProductForm({ mode, initial }: Props) {
       )}
 
       <div className="flex items-center gap-3">
-        <button type="submit" disabled={saving}
-          className="rounded-[var(--radius-btn)] bg-[var(--color-primary)] px-6 py-2 text-sm font-medium text-white transition hover:bg-[var(--color-primary-hover)] disabled:opacity-60">
+        <AButton type="submit" disabled={saving} variant="primary" size="md">
           {saving ? "Сохраняем…" : mode === "create" ? "Создать" : "Сохранить"}
-        </button>
+        </AButton>
         {saved && <span className="text-sm text-green-700">✓ Сохранено</span>}
       </div>
     </form>

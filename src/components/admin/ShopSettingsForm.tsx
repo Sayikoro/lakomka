@@ -24,7 +24,8 @@ import { useDirtyGuard } from "./useDirtyGuard";
 import { POPUP_FX_OPTIONS, parsePopupFx } from "@/lib/popup-fx";
 import { Modal } from "@/components/ui/Modal";
 import { PopupFx } from "@/components/ui/PopupFx";
-import { PdfCoverRow, inputCls, labelCls, useSettingsImageUpload } from "./settings-shared";
+import { PdfCoverRow, labelCls, useSettingsImageUpload } from "./settings-shared";
+import { AButton, ACheckbox, AInput, ASelect } from "./glass-kit";
 
 interface Props {
   initial: AdminSettings;
@@ -216,11 +217,10 @@ export function ShopSettingsForm({ initial, onSaved }: Props) {
                   }}
                 />
               </label>
-              <input
+              <AInput
                 type="text"
                 value={form.hero_image}
                 onChange={(e) => setField("hero_image", e.target.value)}
-                className={inputCls}
                 placeholder="/uploads/hero/... или https://..."
               />
               <p className="text-xs text-[var(--color-muted)]">
@@ -234,13 +234,12 @@ export function ShopSettingsForm({ initial, onSaved }: Props) {
         {/* Слайдер */}
         <div className="rounded-lg border border-[var(--color-border)] p-4">
           <label className="flex cursor-pointer items-center gap-3">
-            <input
-              type="checkbox"
+            <ACheckbox
               checked={form.hero_slider_enabled === "1"}
               onChange={(e) =>
                 setField("hero_slider_enabled", e.target.checked ? "1" : "0")
               }
-              className="h-4 w-4 accent-[var(--color-primary)]"
+              className="accent-[var(--color-primary)]"
             />
             <span className="text-sm font-medium text-[var(--color-heading)]">
               Перелистываемый hero (слайдер)
@@ -266,32 +265,35 @@ export function ShopSettingsForm({ initial, onSaved }: Props) {
                   <span className="min-w-0 flex-1 truncate text-xs text-[var(--color-muted)]">
                     {s.url}
                   </span>
-                  <button
+                  <AButton
                     type="button"
                     onClick={() => moveSlide(i, -1)}
                     disabled={i === 0}
-                    className="rounded-md border border-[var(--color-border)] px-2 py-1 text-sm disabled:opacity-30"
+                    variant="secondary"
+                    size="sm"
                     aria-label="Переместить раньше"
                   >
                     ↑
-                  </button>
-                  <button
+                  </AButton>
+                  <AButton
                     type="button"
                     onClick={() => moveSlide(i, 1)}
                     disabled={i === slides.length - 1}
-                    className="rounded-md border border-[var(--color-border)] px-2 py-1 text-sm disabled:opacity-30"
+                    variant="secondary"
+                    size="sm"
                     aria-label="Переместить позже"
                   >
                     ↓
-                  </button>
-                  <button
+                  </AButton>
+                  <AButton
                     type="button"
                     onClick={() => setSlides((arr) => arr.filter((_, j) => j !== i))}
-                    className="rounded-md border border-red-200 px-2 py-1 text-sm text-red-600 hover:bg-red-50"
+                    variant="danger"
+                    size="sm"
                     aria-label="Удалить слайд"
                   >
                     ✕
-                  </button>
+                  </AButton>
                 </div>
               ))}
 
@@ -318,14 +320,13 @@ export function ShopSettingsForm({ initial, onSaved }: Props) {
         {/* Шаблон карточки товара */}
         <div>
           <label className={labelCls}>Карточка товара в каталоге</label>
-          <select
+          <ASelect
             value={form.product_card_template || "new"}
             onChange={(e) => setField("product_card_template", e.target.value)}
-            className={inputCls}
           >
             <option value="classic">Классическая (светлая, кнопка «В корзину»)</option>
             <option value="new">Новая (тёмная, свайп фото и видео)</option>
-          </select>
+          </ASelect>
           <p className="mt-1 text-xs text-[var(--color-muted)]">
             Новая карточка показывает всё медиа товара: фото и видео листаются свайпом, видео проигрывается прямо в карточке.
           </p>
@@ -333,13 +334,12 @@ export function ShopSettingsForm({ initial, onSaved }: Props) {
           {/* Видео в карточке каталога */}
           <div className="mt-4 rounded-lg border border-[var(--color-border)] p-4">
             <label className="flex cursor-pointer items-center gap-3">
-              <input
-                type="checkbox"
+              <ACheckbox
                 checked={form.card_video_enabled === "1"}
                 onChange={(e) =>
                   setField("card_video_enabled", e.target.checked ? "1" : "0")
                 }
-                className="h-4 w-4 accent-[var(--color-primary)]"
+                className="accent-[var(--color-primary)]"
               />
               <span className="text-sm font-medium text-[var(--color-heading)]">
                 Показывать видео в карточках каталога
@@ -353,13 +353,12 @@ export function ShopSettingsForm({ initial, onSaved }: Props) {
           {/* Task 141: счётчик «До Нового года» */}
           <div className="mt-4 rounded-lg border border-[var(--color-border)] p-4" data-testid="toggle-newyear">
             <label className="flex cursor-pointer items-center gap-3">
-              <input
-                type="checkbox"
+              <ACheckbox
                 checked={form.newyear_counter_enabled === "1"}
                 onChange={(e) =>
                   setField("newyear_counter_enabled", e.target.checked ? "1" : "0")
                 }
-                className="h-4 w-4 accent-[var(--color-primary)]"
+                className="accent-[var(--color-primary)]"
               />
               <span className="text-sm font-medium text-[var(--color-heading)]">
                 Счётчик «До Нового года» на главной
@@ -373,13 +372,12 @@ export function ShopSettingsForm({ initial, onSaved }: Props) {
           {/* Task 141: быстрый просмотр из каталога */}
           <div className="mt-4 rounded-lg border border-[var(--color-border)] p-4" data-testid="toggle-quickview">
             <label className="flex cursor-pointer items-center gap-3">
-              <input
-                type="checkbox"
+              <ACheckbox
                 checked={form.quick_view_enabled === "1"}
                 onChange={(e) =>
                   setField("quick_view_enabled", e.target.checked ? "1" : "0")
                 }
-                className="h-4 w-4 accent-[var(--color-primary)]"
+                className="accent-[var(--color-primary)]"
               />
               <span className="text-sm font-medium text-[var(--color-heading)]">
                 Быстрый просмотр товара в каталоге
@@ -395,12 +393,11 @@ export function ShopSettingsForm({ initial, onSaved }: Props) {
             <label className="mb-2 block text-sm font-medium text-[var(--color-heading)]">
               Блок «Конфеты от фабрик» — галерея логотипов
             </label>
-            <input
+            <AInput
               type="text"
               value={form.brands_gallery ?? ""}
               onChange={(e) => setField("brands_gallery", e.target.value)}
               placeholder="[gallery fabriki]"
-              className={inputCls}
             />
             <p className="mt-1 text-xs text-[var(--color-muted)]">
               Вставьте шорткод галереи из раздела «Файлы → Галерея» (скопировать можно там же, на вкладке). Пусто — работает галерея по умолчанию «fabriki», а если её нет — встроенный набор логотипов. Логотипы правятся в «Файлы → Галерея», пересборка сайта не нужна.
@@ -450,13 +447,14 @@ export function ShopSettingsForm({ initial, onSaved }: Props) {
           ))}
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <button
+          <AButton
             type="button"
             onClick={() => setFxPreviewOpen(true)}
-            className="rounded-[var(--radius-btn)] border-2 border-[var(--color-primary)] px-4 py-1.5 text-sm font-medium text-[var(--color-primary)] transition hover:bg-[var(--color-primary)] hover:text-white"
+            variant="secondary"
+            size="sm"
           >
             Показать пример
-          </button>
+          </AButton>
           <span className="text-xs text-[var(--color-muted)]">
             Пример откроется с эффектом из списка — даже если ещё не сохранили.
           </span>
@@ -486,13 +484,12 @@ export function ShopSettingsForm({ initial, onSaved }: Props) {
         </h2>
 
         <label className="flex cursor-pointer items-center gap-3">
-          <input
-            type="checkbox"
+          <ACheckbox
             checked={form.snow_enabled === "1"}
             onChange={(e) =>
               setField("snow_enabled", e.target.checked ? "1" : "0")
             }
-            className="h-4 w-4 accent-[var(--color-primary)]"
+            className="accent-[var(--color-primary)]"
           />
           <span className="text-sm font-medium text-[var(--color-heading)]">
             Падающий снег в Hero-блоке на главной
@@ -577,11 +574,10 @@ export function ShopSettingsForm({ initial, onSaved }: Props) {
                     className="h-9 w-12 cursor-pointer rounded-md border border-[var(--color-border)] bg-[var(--color-card)] p-1"
                     aria-label="Цвет снежинок"
                   />
-                  <input
+                  <AInput
                     type="text"
                     value={form.snow_color}
                     onChange={(e) => setField("snow_color", e.target.value)}
-                    className={inputCls}
                     placeholder="#f5f5f5"
                   />
                 </div>
@@ -622,20 +618,20 @@ export function ShopSettingsForm({ initial, onSaved }: Props) {
                       />
                     </label>
                     {form.snow_flake.trim() !== "" && (
-                      <button
+                      <AButton
                         type="button"
                         onClick={() => setField("snow_flake", "")}
-                        className="rounded-[var(--radius-btn)] border-2 border-[var(--color-border)] px-4 py-1.5 text-sm font-medium text-[var(--color-body)] transition hover:border-[var(--color-primary)] hover:text-[var(--color-primary)]"
+                        variant="secondary"
+                        size="sm"
                       >
                         Вернуть стандартную
-                      </button>
+                      </AButton>
                     )}
                   </div>
-                  <input
+                  <AInput
                     type="text"
                     value={form.snow_flake}
                     onChange={(e) => setField("snow_flake", e.target.value)}
-                    className={inputCls}
                     placeholder="/uploads/snowflake/… или https://…"
                   />
                   <p className="text-xs text-[var(--color-muted)]">
@@ -692,14 +688,15 @@ export function ShopSettingsForm({ initial, onSaved }: Props) {
           </div>
         )}
         <div className="flex items-center gap-3">
-          <button
+          <AButton
             type="submit"
             disabled={saving}
-            className="rounded-[var(--radius-btn)] bg-[var(--color-primary)] px-6 py-2 text-sm font-medium text-white transition hover:bg-[var(--color-primary-hover)] disabled:opacity-60"
+            variant="primary"
+            size="md"
             data-testid="save-shop"
           >
             {saving ? "Сохраняем…" : "Сохранить витрину"}
-          </button>
+          </AButton>
           {savedAt && (
             <span className="text-sm text-green-700">✓ Сохранено в {savedAt}</span>
           )}

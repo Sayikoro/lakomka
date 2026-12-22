@@ -10,6 +10,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useConfirm, useToast } from "@/components/admin/Feedback";
+import { AButton } from "./glass-kit";
 
 export function LogoutAllButton() {
   const router = useRouter();
@@ -49,13 +50,15 @@ export function LogoutAllButton() {
   }
 
   return (
-    <button
+    <AButton
       type="button"
+      variant="ghost"
+      size="sm"
+      className="shrink-0"
       onClick={logoutAll}
       disabled={busy}
       title="Выйти на всех устройствах (отозвать все сессии)"
       data-testid="logout-all"
-      className="shrink-0 rounded-lg p-1.5 text-[var(--color-muted)] transition-colors hover:bg-[var(--color-card)] hover:text-[var(--color-heading)] disabled:opacity-50"
     >
       <svg
         width="16"
@@ -73,6 +76,6 @@ export function LogoutAllButton() {
         <line x1="22" x2="16" y1="8" y2="2" />
       </svg>
       <span className="sr-only">Выйти на всех устройствах</span>
-    </button>
+    </AButton>
   );
 }

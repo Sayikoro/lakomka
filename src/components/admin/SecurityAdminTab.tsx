@@ -20,6 +20,7 @@ import { LoginAttemptsTab } from "./LoginAttemptsTab";
 import { AdminLogTab } from "./AdminLogTab";
 import { RateLimitsPanel } from "./RateLimitsPanel";
 import { useConfirm } from "./Feedback";
+import { AButton } from "./glass-kit";
 
 type Sub = "2fa" | "logins" | "log" | "shield";
 
@@ -96,27 +97,23 @@ export function SecurityAdminTab() {
     }
   }
 
-  const subCls = (active: boolean) =>
-    `rounded-full px-4 py-1.5 text-xs font-medium transition ${
-      active
-        ? "bg-[var(--color-heading)] text-[var(--color-card)] shadow"
-        : "border border-[var(--color-border)] bg-[var(--color-card)] text-[var(--color-body)] hover:border-[var(--color-primary)] hover:text-[var(--color-primary)]"
-    }`;
+  /* Task 177: классы суб-вкладок переехали в AButton (BTN_CLASSIC) */
 
   return (
     <div className="space-y-5" data-testid="security-tab">
       {/* Суб-вкладки */}
       <div className="flex flex-wrap gap-2">
         {SUBS.map((s) => (
-          <button
+          <AButton
             key={s.key}
             type="button"
+            variant={sub === s.key ? "primary" : "secondary"}
+            size="sm"
             onClick={() => setSub(s.key)}
-            className={subCls(sub === s.key)}
             data-testid={s.testid}
           >
             {s.label}
-          </button>
+          </AButton>
         ))}
       </div>
 
@@ -192,15 +189,16 @@ export function SecurityAdminTab() {
                         </td>
                         <td className="p-2.5 text-right">
                           {u.totp_enabled === 1 && (
-                            <button
+                            <AButton
                               type="button"
+                              variant="danger"
+                              size="sm"
                               onClick={() => void resetTotp(u)}
                               disabled={busyId === u.id}
-                              className="rounded-lg border border-red-300 px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50 disabled:opacity-40"
                               data-testid="totp-reset"
                             >
                               {busyId === u.id ? "…" : "Сбросить"}
-                            </button>
+                            </AButton>
                           )}
                         </td>
                       </tr>

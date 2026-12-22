@@ -9,6 +9,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { QrCode } from "./QrCode";
+import { AButton, AInput } from "./glass-kit";
 
 type Stage = "idle" | "setup" | "enabled";
 
@@ -142,8 +143,7 @@ export function AccountSecurity({ onStatusChange }: { onStatusChange?: () => voi
     }
   }
 
-  const input =
-    "w-full rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm focus:border-[var(--color-primary)] focus:outline-none";
+  /* Task 177: классы полей переехали в адаптеры (inputCls в glass-kit) */
 
   return (
     <section
@@ -164,28 +164,29 @@ export function AccountSecurity({ onStatusChange }: { onStatusChange?: () => voi
           <details>
             <summary className="cursor-pointer text-xs text-[var(--color-muted)]">Выключить 2FA</summary>
             <div className="mt-2 space-y-2">
-              <input
+              <AInput
                 type="password"
                 placeholder="Пароль"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className={input}
+                className="w-full"
               />
-              <input
+              <AInput
                 inputMode="numeric"
                 placeholder="Код из приложения"
                 value={code}
                 onChange={(e) => setCode(e.target.value)}
-                className={input}
+                className="w-full"
               />
-              <button
+              <AButton
                 type="button"
+                variant="danger"
+                size="sm"
                 onClick={() => void disable()}
                 disabled={busy || !password || !code}
-                className="rounded-lg border border-red-300 px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50 disabled:opacity-40"
               >
                 {busy ? "…" : "Выключить защиту"}
-              </button>
+              </AButton>
             </div>
           </details>
         </div>
@@ -210,14 +211,15 @@ export function AccountSecurity({ onStatusChange }: { onStatusChange?: () => voi
                 {groupedSecret}
               </p>
               <div className="flex flex-wrap items-center gap-3">
-                <button
+                <AButton
                   type="button"
+                  variant="secondary"
+                  size="sm"
                   onClick={() => void copySecret()}
-                  className="rounded-lg border border-[var(--color-border)] px-3 py-1.5 text-xs font-medium hover:border-[var(--color-primary)]"
                   data-testid="totp-copy"
                 >
                   {copied ? "Скопировано" : "Скопировать секрет"}
-                </button>
+                </AButton>
                 <a href={otpauth} className="break-all text-xs text-[var(--color-primary)] underline">
                   otpauth://…
                 </a>
@@ -230,26 +232,28 @@ export function AccountSecurity({ onStatusChange }: { onStatusChange?: () => voi
             </div>
           </details>
           <p className="text-sm">2. Введите код из приложения для подтверждения:</p>
-          <input
+          <AInput
             inputMode="numeric"
             placeholder="6 цифр"
             value={code}
             onChange={(e) => setCode(e.target.value)}
-            className={`${input} max-w-[180px] tracking-[0.3em]`}
+            className="w-full max-w-[180px]"
+            inputClassName="tracking-[0.3em]"
             data-testid="totp-code"
           />
           <div className="flex gap-2">
-            <button
+            <AButton
               type="button"
+              variant="primary"
+              size="md"
               onClick={() => void confirmEnable()}
               disabled={busy || code.trim() === ""}
-              className="rounded-[var(--radius-btn)] bg-[var(--color-primary)] px-4 py-2 text-sm font-medium text-white hover:bg-[var(--color-primary-hover)] disabled:opacity-50"
             >
               {busy ? "…" : "Включить"}
-            </button>
-            <button type="button" onClick={() => setStage("idle")} className="rounded-[var(--radius-btn)] border border-[var(--color-border)] px-4 py-2 text-sm">
+            </AButton>
+            <AButton type="button" variant="secondary" size="md" onClick={() => setStage("idle")}>
               Отмена
-            </button>
+            </AButton>
           </div>
         </div>
       ) : (
@@ -258,15 +262,16 @@ export function AccountSecurity({ onStatusChange }: { onStatusChange?: () => voi
             Пароль можно украсть — код из аутентификатора нет. Включите 2FA:
             при входе потребуется 6-значный код из приложения.
           </p>
-          <button
+          <AButton
             type="button"
+            variant="primary"
+            size="sm"
             onClick={() => void startSetup()}
             disabled={busy}
-            className="rounded-lg border border-[var(--color-primary)] px-3 py-1.5 text-xs font-medium text-[var(--color-primary)] hover:bg-[var(--color-primary)] hover:text-white disabled:opacity-40"
             data-testid="totp-start"
           >
             {busy ? "…" : "Включить двухфакторную защиту"}
-          </button>
+          </AButton>
         </div>
       )}
 

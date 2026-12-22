@@ -30,6 +30,7 @@ import {
 } from "react";
 import Image from "next/image";
 import { createPortal } from "react-dom";
+import { AButton } from "./glass-kit";
 
 /* ============================== ТОСТЫ =============================== */
 
@@ -231,26 +232,24 @@ function ConfirmDialog({
           </div>
         </div>
         <div className="mt-5 flex justify-end gap-2">
-          <button
+          <AButton
             type="button"
+            variant="secondary"
+            size="md"
             onClick={() => answer(false)}
-            className="rounded-lg border border-[var(--color-border)] px-3.5 py-2 text-sm text-[var(--color-body)] hover:border-[var(--color-primary)] hover:text-[var(--color-heading)]"
           >
             {options.cancelLabel ?? "Отмена"}
-          </button>
-          <button
+          </AButton>
+          <AButton
             type="button"
             autoFocus
+            variant={options.danger ? "danger" : "primary"}
+            size="md"
             data-testid="admin-confirm-yes"
             onClick={() => answer(true)}
-            className={`rounded-lg px-3.5 py-2 text-sm font-medium text-white transition disabled:opacity-50 ${
-              options.danger
-                ? "bg-red-600 hover:bg-red-700"
-                : "bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)]"
-            }`}
           >
             {options.confirmLabel ?? "ОК"}
-          </button>
+          </AButton>
         </div>
       </div>
     </div>,

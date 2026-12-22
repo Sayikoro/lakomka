@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { AButton, AInput, ASelect } from "./glass-kit";
 
 export interface BundleRow {
   id: number;
@@ -234,13 +235,13 @@ export function BundleEditor({ productId, initial, initialRecipeWeight }: Props)
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <select
+          <ASelect
             value={selectedWeight}
             onChange={(e) =>
               setSelectedWeight(e.target.value === "" ? "" : Number(e.target.value))
             }
             disabled={filling || weightOptions.length === 0}
-            className="rounded-lg border border-[var(--color-border)] bg-[var(--color-card)] px-3 py-2 text-sm"
+            className="bg-[var(--color-card)]"
           >
             {weightOptions.length === 0 && (
               <option value="">Нет рецептов</option>
@@ -250,15 +251,16 @@ export function BundleEditor({ productId, initial, initialRecipeWeight }: Props)
                 {o.weight_g} г ({o.items_count} поз.)
               </option>
             ))}
-          </select>
-          <button
+          </ASelect>
+          <AButton
             type="button"
             onClick={fillByWeight}
             disabled={filling || !selectedWeight || weightOptions.length === 0}
-            className="rounded-[var(--radius-btn)] bg-[var(--color-primary)] px-4 py-2 text-sm font-medium text-white hover:bg-[var(--color-primary-hover)] disabled:opacity-50"
+            variant="primary"
+            size="lg"
           >
             {filling ? "Заполняем…" : "Заполнить"}
-          </button>
+          </AButton>
         </div>
 
         {fillMsg && (
@@ -274,22 +276,23 @@ export function BundleEditor({ productId, initial, initialRecipeWeight }: Props)
             ({rows.length})
           </span>
         </h2>
-        <button
+        <AButton
           type="button"
           onClick={() => {
             setPickerOpen(true);
             loadComponents();
           }}
-          className="rounded-[var(--radius-btn)] bg-[var(--color-primary)] px-4 py-1.5 text-xs font-medium text-white hover:bg-[var(--color-primary-hover)]"
+          variant="primary"
+          size="sm"
         >
           + Добавить компонент
-        </button>
+        </AButton>
       </div>
 
       {error && (
         <div className="rounded-lg border border-red-200 bg-red-50 p-2 text-xs text-red-700">
           {error}
-          <button onClick={() => setError(null)} className="ml-2 underline">закрыть</button>
+          <AButton onClick={() => setError(null)} variant="ghost" size="sm" className="ml-2 underline">закрыть</AButton>
         </div>
       )}
 
@@ -318,7 +321,7 @@ export function BundleEditor({ productId, initial, initialRecipeWeight }: Props)
                     {r.sku && <p className="text-xs text-[var(--color-muted)]">{r.sku}</p>}
                   </td>
                   <td className="p-2 text-center">
-                    <input
+                    <AInput
                       type="number"
                       min={1}
                       value={r.quantity}
@@ -333,17 +336,20 @@ export function BundleEditor({ productId, initial, initialRecipeWeight }: Props)
                         if (v > 0 && v !== r.quantity) updateQty(r, v);
                         if (v <= 0) updateQty(r, 1);
                       }}
-                      className="w-16 rounded border border-[var(--color-border)] px-2 py-1 text-right text-sm"
+                      compact
+                      className="w-16"
+                      inputClassName="text-right"
                     />
                   </td>
                   <td className="p-2 text-right">
-                    <button
+                    <AButton
                       type="button"
                       onClick={() => removeRow(r)}
-                      className="text-xs text-[var(--color-muted)] hover:text-red-600"
+                      variant="danger"
+                      size="sm"
                     >
                       удалить
-                    </button>
+                    </AButton>
                   </td>
                 </tr>
               ))}
@@ -361,13 +367,13 @@ export function BundleEditor({ productId, initial, initialRecipeWeight }: Props)
               Добавить компонент
             </h3>
 
-            <input
+            <AInput
               type="search"
               autoFocus
               value={pickerSearch}
               onChange={(e) => setPickerSearch(e.target.value)}
               placeholder="Поиск по названию или SKU"
-              className="mb-3 w-full rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm focus:border-[var(--color-primary)] focus:outline-none"
+              className="mb-3 w-full"
             />
 
             {loadingComponents ? (
@@ -378,17 +384,19 @@ export function BundleEditor({ productId, initial, initialRecipeWeight }: Props)
                   <p className="p-3 text-sm text-[var(--color-muted)]">Ничего не найдено</p>
                 ) : (
                   availableComponents.map((c) => (
-                    <button
+                    <AButton
                       key={c.id}
                       type="button"
                       onClick={() => setPickedId(c.id)}
-                      className={`block w-full px-3 py-2 text-left text-sm hover:bg-[var(--color-bg-soft)] ${
+                      variant="ghost"
+                      size="md"
+                      className={`block w-full text-left ${
                         pickedId === c.id ? "bg-[var(--color-bg-soft)] font-medium" : ""
                       }`}
                     >
                       {c.name}
                       {c.sku && <span className="ml-2 text-xs text-[var(--color-muted)]">{c.sku}</span>}
-                    </button>
+                    </AButton>
                   ))
                 )}
               </div>
@@ -396,31 +404,34 @@ export function BundleEditor({ productId, initial, initialRecipeWeight }: Props)
 
             <div className="mt-4 flex items-center gap-3">
               <label className="text-sm">Кол-во:</label>
-              <input
+              <AInput
                 type="number"
                 min={1}
                 value={pickedQty}
                 onChange={(e) => setPickedQty(Math.max(1, Number(e.target.value) || 1))}
-                className="w-20 rounded border border-[var(--color-border)] px-2 py-1 text-sm"
+                compact
+                className="w-20"
               />
             </div>
 
             <div className="mt-4 flex justify-end gap-2">
-              <button
+              <AButton
                 type="button"
                 onClick={() => setPickerOpen(false)}
-                className="rounded-[var(--radius-btn)] border border-[var(--color-border)] px-4 py-2 text-sm"
+                variant="secondary"
+                size="md"
               >
                 Отмена
-              </button>
-              <button
+              </AButton>
+              <AButton
                 type="button"
                 disabled={!pickedId}
                 onClick={addComponent}
-                className="rounded-[var(--radius-btn)] bg-[var(--color-primary)] px-4 py-2 text-sm text-white disabled:opacity-50"
+                variant="primary"
+                size="md"
               >
                 Добавить
-              </button>
+              </AButton>
             </div>
           </div>
         </div>

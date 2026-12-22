@@ -28,7 +28,9 @@ rg -q -- "-translate-x-full" "$ROOT/$L" && ok "на мобильном меню 
 rg -q 'roles: \["super_admin", "editor"\]' "$ROOT/$L" && ok "роли сохранены: Текст на страницах (editor+)" || bad "роли editor потеряны"
 rg -q 'roles: \["super_admin"\]' "$ROOT/$L" && ok "роли сохранены: Пользователи/Настройки (super_admin)" || bad "роли super_admin потеряны"
 rg -q "Escape" "$ROOT/$L" && ok "Esc закрывает меню" || bad "нет обработчика Esc"
-rg -q "isLoginPage" "$ROOT/$L" && rg -q "return <>\{children\}</>;" "$ROOT/$L" && ok "страница входа рендерится без оболочки" || bad "оболочка на странице входа"
+# Task 177: страница входа по-прежнему без оболочки — только
+# AdminUiProvider (контекст оформления для стеклянных контролов формы).
+rg -q "isLoginPage" "$ROOT/$L" && rg -q "return <AdminUiProvider uiTheme=\{uiTheme\}>\{children\}</AdminUiProvider>;" "$ROOT/$L" && ok "страница входа рендерится без оболочки" || bad "оболочка на странице входа"
 grep -q 'className="flex items-center gap-6 text-sm"' "$ROOT/$L" && bad "осталась старая горизонтальная навигация" || ok "старая верхняя навигация убрана"
 rg -q "ShopChrome" "$ROOT/src/app/layout.tsx" && ok "ShopChrome подключён в корневом layout" || bad "ShopChrome не подключён"
 [ "$(rg -c "<ShopChrome>" "$ROOT/src/app/layout.tsx")" = "2" ] && ok "ShopChrome оборачивает и Header, и Footer" || bad "обёрнут не весь chrome"

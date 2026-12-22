@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useConfirm } from "@/components/admin/Feedback";
+import { AButton, AInput, ATextarea, ACheckbox } from "./glass-kit";
 
 /* ================= Типы ================= */
 
@@ -52,8 +53,6 @@ interface CandyOption {
 
 const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "/api";
 
-const inputCls =
-  "w-full rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm focus:border-[var(--color-primary)] focus:outline-none";
 const labelCls = "mb-1 block text-sm font-medium text-[var(--color-heading)]";
 
 function usageLabel(c: Candy): string {
@@ -137,41 +136,35 @@ export function CandiesManager() {
     <div>
       {/* Табы */}
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        <button
+        <AButton
           onClick={() => setTab("candies")}
-          className={`rounded-lg px-4 py-2 text-sm font-medium transition ${
-            tab === "candies"
-              ? "bg-[var(--color-primary)] text-white"
-              : "border border-[var(--color-border)] bg-[var(--color-card)] text-[var(--color-heading)] hover:border-[var(--color-primary)]"
-          }`}
+          variant={tab === "candies" ? "primary" : "secondary"}
         >
           Конфеты <span className="opacity-70">({candies.length})</span>
-        </button>
-        <button
+        </AButton>
+        <AButton
           onClick={() => setTab("sets")}
-          className={`rounded-lg px-4 py-2 text-sm font-medium transition ${
-            tab === "sets"
-              ? "bg-[var(--color-primary)] text-white"
-              : "border border-[var(--color-border)] bg-[var(--color-card)] text-[var(--color-heading)] hover:border-[var(--color-primary)]"
-          }`}
+          variant={tab === "sets" ? "primary" : "secondary"}
         >
           Кастомные наборы <span className="opacity-70">({sets.length})</span>
-        </button>
+        </AButton>
         <span className="ml-auto flex gap-2">
           {tab === "candies" ? (
-            <button
+            <AButton
+              type="button"
               onClick={() => setCandyModal({ mode: "create" })}
-              className="rounded-[var(--radius-btn)] bg-[var(--color-primary)] px-5 py-2 text-sm font-medium text-white transition hover:bg-[var(--color-primary-hover)]"
+              variant="primary"
             >
               + Добавить конфету
-            </button>
+            </AButton>
           ) : (
-            <button
+            <AButton
+              type="button"
               onClick={() => setSetModal({ mode: "create" })}
-              className="rounded-[var(--radius-btn)] bg-[var(--color-primary)] px-5 py-2 text-sm font-medium text-white transition hover:bg-[var(--color-primary-hover)]"
+              variant="primary"
             >
               + Создать набор
-            </button>
+            </AButton>
           )}
         </span>
       </div>
@@ -263,12 +256,12 @@ function CandiesTable({
   return (
     <div>
       <div className="mb-3">
-        <input
+        <AInput
           type="search"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Поиск по названию, артикулу, производителю"
-          className="w-full max-w-sm rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm focus:border-[var(--color-primary)] focus:outline-none"
+          className="w-full max-w-sm"
         />
       </div>
 
@@ -443,37 +436,37 @@ function CandyModal({
           )}
           <div>
             <label className={labelCls}>Название *</label>
-            <input required value={name} onChange={(e) => setName(e.target.value)} className={inputCls} />
+            <AInput required value={name} onChange={(e) => setName(e.target.value)} />
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <label className={labelCls}>Артикул (SKU)</label>
-              <input value={sku} onChange={(e) => setSku(e.target.value)} className={inputCls} />
+              <AInput value={sku} onChange={(e) => setSku(e.target.value)} />
             </div>
             <div>
               <label className={labelCls}>Производитель</label>
-              <input value={manufacturer} onChange={(e) => setManufacturer(e.target.value)}
-                placeholder="Например, Конти" className={inputCls} />
+              <AInput value={manufacturer} onChange={(e) => setManufacturer(e.target.value)}
+                placeholder="Например, Конти" />
             </div>
           </div>
           <div>
             <label className={labelCls}>Описание</label>
-            <textarea value={description} onChange={(e) => setDescription(e.target.value)}
-              rows={3} placeholder="Состав, особенности…" className={inputCls} />
+            <ATextarea value={description} onChange={(e) => setDescription(e.target.value)}
+              rows={3} placeholder="Состав, особенности…" />
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <label className={labelCls}>Вес одной конфеты (г)</label>
-              <input type="number" min={0} value={weight} onChange={(e) => setWeight(e.target.value)}
-                placeholder="например, 12" className={inputCls} />
+              <AInput type="number" min={0} value={weight} onChange={(e) => setWeight(e.target.value)}
+                placeholder="например, 12" />
             </div>
             <div>
               <label className={labelCls}>Цена (₽)</label>
-              <input type="number" min={0} value={price} onChange={(e) => setPrice(e.target.value)} className={inputCls} />
+              <AInput type="number" min={0} value={price} onChange={(e) => setPrice(e.target.value)} />
             </div>
           </div>
           <label className="flex cursor-pointer items-center gap-2 text-sm">
-            <input type="checkbox" checked={published} onChange={(e) => setPublished(e.target.checked)}
+            <ACheckbox checked={published} onChange={(e) => setPublished(e.target.checked)}
               className="accent-[var(--color-primary)]" />
             Опубликована (доступна для рецептов и составов)
           </label>
@@ -492,14 +485,12 @@ function CandyModal({
         )}
 
         <div className="mt-6 flex items-center gap-3">
-          <button type="submit" disabled={saving}
-            className="rounded-[var(--radius-btn)] bg-[var(--color-primary)] px-6 py-2 text-sm font-medium text-white transition hover:bg-[var(--color-primary-hover)] disabled:opacity-60">
+          <AButton type="submit" disabled={saving} variant="primary">
             {saving ? "Сохраняем…" : "Сохранить"}
-          </button>
-          <button type="button" onClick={onClose}
-            className="rounded-[var(--radius-btn)] border border-[var(--color-border)] px-6 py-2 text-sm text-[var(--color-heading)] transition hover:border-[var(--color-primary)]">
+          </AButton>
+          <AButton type="button" onClick={onClose} variant="secondary">
             Отмена
-          </button>
+          </AButton>
         </div>
       </form>
     </div>
@@ -565,17 +556,16 @@ function DeleteCandyModal({
           <div className="mt-3 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</div>
         )}
         <div className="mt-5 flex flex-wrap items-center gap-3">
-          <button
+          <AButton
             onClick={() => doDelete(used)}
             disabled={busy}
-            className="rounded-[var(--radius-btn)] bg-red-600 px-5 py-2 text-sm font-medium text-white transition hover:bg-red-700 disabled:opacity-60"
+            variant="danger"
           >
             {busy ? "Удаляем…" : used ? "Удалить везде" : "Удалить"}
-          </button>
-          <button onClick={onClose} disabled={busy}
-            className="rounded-[var(--radius-btn)] border border-[var(--color-border)] px-5 py-2 text-sm text-[var(--color-heading)] transition hover:border-[var(--color-primary)] disabled:opacity-60">
+          </AButton>
+          <AButton onClick={onClose} disabled={busy} variant="secondary">
             Отмена
-          </button>
+          </AButton>
         </div>
       </div>
     </div>
@@ -738,8 +728,8 @@ function SetModal({
         <div className="space-y-4">
           <div>
             <label className={labelCls}>Название набора *</label>
-            <input required value={name} onChange={(e) => setName(e.target.value)}
-              placeholder="Например: Шоколадные фавориты" className={inputCls} />
+            <AInput required value={name} onChange={(e) => setName(e.target.value)}
+              placeholder="Например: Шоколадные фавориты" />
           </div>
 
           {/* Выбранные конфеты */}
@@ -756,12 +746,14 @@ function SetModal({
                     <span className="min-w-0 flex-1 truncate text-sm">{i.product_name}</span>
                     <label className="flex items-center gap-1 text-xs text-[var(--color-muted)]">
                       шт.
-                      <input
+                      <AInput
                         type="number"
                         min={1}
                         value={i.quantity}
                         onChange={(e) => setQty(i.product_id, Number(e.target.value) || 1)}
-                        className="w-16 rounded border border-[var(--color-border)] px-2 py-1 text-right text-sm"
+                        className="w-16"
+                        inputClassName="text-right"
+                        compact
                       />
                     </label>
                     <button type="button" onClick={() => removeItem(i.product_id)}
@@ -777,12 +769,11 @@ function SetModal({
           {/* Пикер конфет */}
           <div>
             <label className={labelCls}>Добавить конфеты из справочника</label>
-            <input
+            <AInput
               type="search"
               value={pickSearch}
               onChange={(e) => setPickSearch(e.target.value)}
               placeholder="Поиск по названию, артикулу, производителю"
-              className={inputCls}
             />
             <div className="mt-2 max-h-56 overflow-y-auto rounded-lg border border-[var(--color-border)]">
               {options === null ? (
@@ -815,14 +806,12 @@ function SetModal({
         )}
 
         <div className="mt-6 flex items-center gap-3">
-          <button type="submit" disabled={saving}
-            className="rounded-[var(--radius-btn)] bg-[var(--color-primary)] px-6 py-2 text-sm font-medium text-white transition hover:bg-[var(--color-primary-hover)] disabled:opacity-60">
+          <AButton type="submit" disabled={saving} variant="primary">
             {saving ? "Сохраняем…" : "Сохранить"}
-          </button>
-          <button type="button" onClick={onClose}
-            className="rounded-[var(--radius-btn)] border border-[var(--color-border)] px-6 py-2 text-sm text-[var(--color-heading)] transition hover:border-[var(--color-primary)]">
+          </AButton>
+          <AButton type="button" onClick={onClose} variant="secondary">
             Отмена
-          </button>
+          </AButton>
         </div>
       </form>
     </div>
@@ -927,26 +916,25 @@ function CandyCoverModal({
         />
 
         <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
-          <button
+          <AButton
             onClick={() => inputRef.current?.click()}
             disabled={busy}
-            className="rounded-[var(--radius-btn)] bg-[var(--color-primary)] px-5 py-2 text-sm font-medium text-white transition hover:bg-[var(--color-primary-hover)] disabled:opacity-60"
+            variant="primary"
           >
             {busy ? "Работаем…" : candy.image_url ? "Заменить фото…" : "Выбрать файл…"}
-          </button>
+          </AButton>
           {candy.image_url && (
-            <button
+            <AButton
               onClick={() => void remove()}
               disabled={busy}
-              className="rounded-[var(--radius-btn)] border border-red-200 px-5 py-2 text-sm text-red-600 transition hover:bg-red-50 disabled:opacity-60"
+              variant="danger"
             >
               Убрать фото
-            </button>
+            </AButton>
           )}
-          <button onClick={onClose} disabled={busy}
-            className="rounded-[var(--radius-btn)] border border-[var(--color-border)] px-5 py-2 text-sm text-[var(--color-heading)] transition hover:border-[var(--color-primary)] disabled:opacity-60">
+          <AButton onClick={onClose} disabled={busy} variant="secondary">
             Закрыть
-          </button>
+          </AButton>
         </div>
       </div>
     </div>

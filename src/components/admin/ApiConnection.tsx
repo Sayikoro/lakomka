@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { AButton } from "./glass-kit";
 
 /* Task 167 (п.8 из топ-50): баннер «нет связи с API» + автоматическое
  * переподключение.
@@ -219,14 +220,15 @@ export function ApiConnectionBanner() {
           </svg>
           Нет связи с сервером — правки не сохраняются. Автопроверка…
         </span>
-        <button
+        <AButton
           type="button"
+          variant="danger"
+          size="sm"
           onClick={() => void probe()}
           disabled={checking}
-          className="rounded-full bg-[var(--color-card)] px-3 py-1 text-xs font-semibold text-red-700 hover:bg-[var(--color-bg-soft)] disabled:opacity-60"
         >
           {checking ? "Проверяем…" : "Проверить сейчас"}
-        </button>
+        </AButton>
       </div>
     </div>
   );

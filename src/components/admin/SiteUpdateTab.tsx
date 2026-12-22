@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { uploadFileInChunks } from "@/lib/chunked-upload";
 import { useDownloads } from "@/components/admin/downloads/Downloads";
 import { useConfirm } from "@/components/admin/Feedback";
+import { AButton } from "./glass-kit";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "/api";
 
@@ -398,14 +399,15 @@ export function SiteUpdateTab() {
       <div className={cardCls}>
         <div className="mb-3 flex items-center justify-between gap-3">
           <h2 className="font-medium text-[var(--color-heading)]">Текущий сайт</h2>
-          <button
+          <AButton
             type="button"
+            variant="ghost"
+            size="sm"
             onClick={loadStatus}
             disabled={loading}
-            className="text-sm text-[var(--color-primary)] hover:underline disabled:opacity-50"
           >
             {loading ? "обновляем…" : "обновить"}
-          </button>
+          </AButton>
         </div>
 
         {loadError ? (
@@ -463,45 +465,48 @@ export function SiteUpdateTab() {
         </p>
 
         <div className="flex flex-wrap items-center gap-3">
-          <button
+          <AButton
             type="button"
+            variant="primary"
+            size="md"
             onClick={checkGithub}
             disabled={ghChecking || ghBusy || mode === "none"}
-            className="rounded-[var(--radius-btn)] bg-[var(--color-primary)] px-6 py-2 text-sm font-medium text-white shadow hover:bg-[var(--color-primary-hover)] disabled:cursor-not-allowed disabled:opacity-50"
           >
             {ghChecking ? "Проверяем…" : "Проверить обновления (ГИТ)"}
-          </button>
+          </AButton>
           {gh?.update_available && gh.asset && (
-            <button
+            <AButton
               type="button"
+              variant="primary"
+              size="md"
               onClick={installGithub}
               disabled={ghBusy}
-              className="rounded-[var(--radius-btn)] bg-[#2e9e5b] px-6 py-2 text-sm font-medium text-white shadow hover:bg-[#278a4f] disabled:cursor-not-allowed disabled:opacity-50"
             >
               {ghStage === "downloading"
                 ? "Скачиваем с GitHub…"
                 : ghStage === "applying"
                   ? "Применяем обновление…"
                   : `Скачать и установить ${gh.asset.version}`}
-            </button>
+            </AButton>
           )}
           {/* Task 163 (п.35): «пересборка витрины» — переустановить последнюю
               сборку с GitHub, даже когда она уже стоит (протухший кэш, битые
               файлы витрины). Тот же путь скачивание→применение. */}
           {gh?.asset && !gh.update_available && (
-            <button
+            <AButton
               type="button"
+              variant="secondary"
+              size="md"
               onClick={installGithub}
               disabled={ghBusy}
               data-testid="reinstall-current"
-              className="rounded-[var(--radius-btn)] border border-[var(--color-border)] px-6 py-2 text-sm font-medium text-[var(--color-heading)] transition hover:border-[var(--color-primary)] hover:text-[var(--color-primary)] disabled:cursor-not-allowed disabled:opacity-50"
             >
               {ghStage === "downloading"
                 ? "Скачиваем с GitHub…"
                 : ghStage === "applying"
                   ? "Переустанавливаем…"
                   : `Переустановить текущую (${gh.asset.version})`}
-            </button>
+            </AButton>
           )}
         </div>
 
@@ -646,18 +651,19 @@ export function SiteUpdateTab() {
             }}
             className="block w-full max-w-sm text-sm text-[var(--color-heading)] file:mr-3 file:rounded-[var(--radius-btn)] file:border-0 file:bg-[var(--color-primary)] file:px-4 file:py-2 file:text-sm file:font-medium file:text-white hover:file:opacity-90 disabled:opacity-50"
           />
-          <button
+          <AButton
             type="button"
+            variant="primary"
+            size="md"
             onClick={applyUpdate}
             disabled={!file || busy || mode === "none"}
-            className="rounded-[var(--radius-btn)] bg-[var(--color-primary)] px-6 py-2 text-sm font-medium text-white shadow hover:bg-[var(--color-primary-hover)] disabled:cursor-not-allowed disabled:opacity-50"
           >
             {phase === "uploading"
               ? `Загрузка ${progress}%…`
               : phase === "applying"
                 ? "Распаковка и применение…"
                 : "Обновить сайт"}
-          </button>
+          </AButton>
         </div>
 
         {busy && (
@@ -730,13 +736,9 @@ export function SiteUpdateTab() {
               </p>
             )}
             <div className="flex flex-wrap items-center gap-4">
-              <button
-                type="button"
-                onClick={startDeployDownload}
-                className="rounded-[var(--radius-btn)] bg-[#2e9e5b] px-6 py-2 text-sm font-medium text-white shadow hover:bg-[#278a4f]"
-              >
+              <AButton type="button" variant="primary" size="md" onClick={startDeployDownload}>
                 ⬇️ Скачать ZIP
-              </button>
+              </AButton>
               <a
                 href={`${API_URL}/admin/site-update/deploy-archive/download`}
                 download={deploy.name}
@@ -769,14 +771,9 @@ export function SiteUpdateTab() {
         </p>
 
         <div className="flex flex-wrap items-center gap-3">
-          <button
-            type="button"
-            onClick={createSnapshot}
-            disabled={snapBusy}
-            className="rounded-[var(--radius-btn)] bg-[#2e9e5b] px-6 py-2 text-sm font-medium text-white shadow hover:bg-[#278a4f] disabled:opacity-60"
-          >
+          <AButton type="button" variant="primary" size="md" onClick={createSnapshot} disabled={snapBusy}>
             {snapBusy ? "Собираем архив… (может занять несколько минут)" : "📦 Создать архив текущего сайта"}
-          </button>
+          </AButton>
         </div>
 
         {snapError && (
@@ -793,13 +790,15 @@ export function SiteUpdateTab() {
             {snapResult.sha256 && (
               <p className="mt-1 break-all text-xs text-green-900/80">sha256: {snapResult.sha256}</p>
             )}
-            <button
+            <AButton
               type="button"
+              variant="primary"
+              size="sm"
+              className="mt-3"
               onClick={() => downloadSnapshot(snapResult.name)}
-              className="mt-3 rounded-[var(--radius-btn)] bg-[#2e9e5b] px-4 py-1.5 text-xs font-medium text-white hover:bg-[#278a4f]"
             >
               ⬇ Скачать снапшот
-            </button>
+            </AButton>
           </div>
         )}
 
@@ -811,20 +810,22 @@ export function SiteUpdateTab() {
                 <span className="text-xs text-[var(--color-muted)]">
                   {humanSize(s.size)} · {fmtDate(new Date(s.mtime * 1000).toISOString())}
                 </span>
-                <button
+                <AButton
                   type="button"
+                  variant="secondary"
+                  size="sm"
                   onClick={() => downloadSnapshot(s.name)}
-                  className="rounded-[var(--radius-btn)] border border-[var(--color-border)] px-3 py-1 text-xs hover:bg-[var(--color-bg-soft)]"
                 >
                   ⬇ Скачать
-                </button>
-                <button
+                </AButton>
+                <AButton
                   type="button"
+                  variant="danger"
+                  size="sm"
                   onClick={() => deleteSnapshot(s.name)}
-                  className="rounded-[var(--radius-btn)] border border-red-200 px-3 py-1 text-xs text-red-600 hover:bg-red-50"
                 >
                   удалить
-                </button>
+                </AButton>
               </li>
             ))}
           </ul>

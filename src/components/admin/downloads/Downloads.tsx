@@ -21,6 +21,7 @@ import {
   type TwoStageHandle,
 } from "@/lib/download-with-progress";
 import { cleanupOrphanSpools } from "@/lib/download-spool";
+import { AButton } from "../glass-kit";
 
 interface DownloadItem {
   id: number;
@@ -223,15 +224,17 @@ function DownloadsDock({
 
   return (
     <div className="fixed bottom-4 right-4 z-[95] flex w-[380px] max-w-[94vw] flex-col gap-2">
-      <button
+      <AButton
         type="button"
+        variant="secondary"
+        size="sm"
+        className="self-end"
         onClick={() => setCollapsed((v) => !v)}
-        className="self-end rounded-full border border-[var(--color-border)] bg-[var(--color-card)] px-3 py-1 text-xs font-medium text-[var(--color-body)] shadow-sm hover:bg-[var(--color-bg-soft)]"
       >
         {collapsed
           ? `Загрузки (${activeCount > 0 ? activeCount : items.length})`
           : "Свернуть"}
-      </button>
+      </AButton>
 
       {!collapsed &&
         items.map((item) => {
@@ -266,16 +269,18 @@ function DownloadsDock({
                     {stageLabel(item)}
                   </p>
                 </div>
-                <button
+                <AButton
                   type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="shrink-0"
                   onClick={() =>
                     item.status === "active" ? onCancel(item.id) : onDismiss(item.id)
                   }
                   title={item.status === "active" ? "Отменить" : "Скрыть"}
-                  className="shrink-0 rounded-md px-1.5 py-0.5 text-xs text-[var(--color-muted)] hover:bg-[var(--color-bg-soft)] hover:text-red-600"
                 >
                   ✕
-                </button>
+                </AButton>
               </div>
 
               <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[var(--color-bg-soft)]">

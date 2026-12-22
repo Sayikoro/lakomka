@@ -89,9 +89,11 @@ grep -q 'export async function fileToResizedJpeg' "$H" \
   && grep -q 'export const inputCls' "$H" && grep -q 'export const labelCls' "$H" \
   && ok "компрессия, загрузчик, PdfCoverRow и классы полей вынесены в shared" \
   || bad "shared неполный"
-grep -q 'import { PdfCoverRow, inputCls, labelCls, useSettingsImageUpload } from "./settings-shared"' "$S" \
+# Task 177: inputCls из форм ушёл в адаптеры glass-kit (нативные остались
+# только у файловых/радио контролов); shared-помощники по-прежнему общие.
+grep -q 'import { PdfCoverRow, labelCls, useSettingsImageUpload } from "./settings-shared"' "$S" \
   && ok "витрина использует shared" || bad "витрина дублирует помощники"
-grep -q 'import { inputCls, labelCls } from "./settings-shared"' "$M" \
+grep -q 'import { labelCls } from "./settings-shared"' "$M" \
   && ok "«Основные» используют shared" || bad "«Основные» дублируют помощники"
 grep -q 'DEFAULT_FLAKE_DATA' "$S" \
   && ok "превью снежинки на вкладке «Витрина»" || bad "снежинка потерялась"

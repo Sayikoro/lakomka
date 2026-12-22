@@ -1042,3 +1042,46 @@ html[data-admin-ui="glass"] .admin-scope .bg-\[var\(--color-primary\)\] {
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
+
+/* ============================================================
+   Task 177: стеклянные контролы (glass-kit) — поддержка скина.
+   ============================================================ */
+
+/* GlassSelect (ASelect) рисует свой label ВСЕГДА; в админке подписи
+   полей стоят снаружи (labelCls), пустой label скрываем, чтобы не
+   оставлял дырку над кнопкой. */
+.admin-scope .ag-select > :first-child:empty {
+  display: none;
+}
+
+/* Выпадающий список стекла поверх модалок/шторок: UI SDK рендерит
+   попап в top layer — z-index не нужен, но фон панели не должен
+   забирать непрозрачность скина. */
+.admin-scope .ag-select [data-glass-popup] {
+  background: transparent;
+}
+
+/* Кнопка «Ещё» нижней таб-панели — единственный контрол хрома навигации
+   (сетка стеклянных кнопок слилась бы в одно тело, < 6 px — docs),
+   в стекле получает стеклянный тон через CSS. */
+html[data-admin-ui="glass"] .admin-scope .admin-chrome-btn {
+  -webkit-backdrop-filter: blur(12px) saturate(1.5);
+  backdrop-filter: blur(12px) saturate(1.5);
+  background: rgb(255 255 255 / 0.4);
+  border-radius: 14px;
+}
+html[data-admin-theme="dark"][data-admin-ui="glass"] .admin-scope .admin-chrome-btn {
+  background: rgb(255 255 255 / 0.08);
+}
+
+/* ASelect с aria-label: подпись отдаётся встроенному label GlassSelect
+   и прячется визуально (в админке подписи стоят снаружи), оставаясь
+   доступной скринридерам. */
+.admin-scope .ag-select-aria > :first-child:not(:empty) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

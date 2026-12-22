@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { uploadFileInChunks } from "@/lib/chunked-upload";
 import { FUNNY_PHRASES } from "@/lib/funny-phrases";
 import { useDownloads } from "@/components/admin/downloads/Downloads";
+import { AButton } from "./glass-kit";
 
 interface ArchiveStatus {
   exists: boolean;
@@ -83,20 +84,27 @@ export function ProductsImportExport() {
   }
 
   useEffect(() => {
-    void refreshArchive();
+    /* Микротаск: синхронный setState в эффекте — react-hooks/set-state-in-effect
+     * (тот же приём, что в ProductsTable/orders). */
+    void Promise.resolve().then(() => refreshArchive());
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
-    if (!exporting && !importing) {
-      setFunnyIndex(0);
-      return;
+    /* Микротаск: синхронный setState в эффекте — react-hooks/set-state-in-effect. */
+    void Promise.resolve().then(() => {
+      if (!exporting && !importing) {
+        setFunnyIndex(0);
+        return;
+      }
+      setFunnyIndex(Math.floor(Math.random() * FUNNY_PHRASES.length));
+    });
+    if (exporting || importing) {
+      const timer = setInterval(() => {
+        setFunnyIndex((i) => (i + 1) % FUNNY_PHRASES.length);
+      }, 2000);
+      return () => clearInterval(timer);
     }
-    setFunnyIndex(Math.floor(Math.random() * FUNNY_PHRASES.length));
-    const timer = setInterval(() => {
-      setFunnyIndex((i) => (i + 1) % FUNNY_PHRASES.length);
-    }, 2000);
-    return () => clearInterval(timer);
   }, [exporting, importing]);
 
   async function handleExport() {
@@ -181,33 +189,36 @@ export function ProductsImportExport() {
   return (
     <div className="mb-4">
       <div className="flex flex-wrap gap-2">
-        <button
+        <AButton
           type="button"
           onClick={handleExport}
           disabled={exporting || importing}
-          className="rounded-[var(--radius-btn)] bg-[var(--color-primary)] px-4 py-2 text-sm font-medium text-white hover:bg-[var(--color-primary-hover)] disabled:opacity-60"
+          variant="primary"
+          size="md"
         >
           {exporting ? "Обновляем архив…" : "🔄 Обновить архив"}
-        </button>
-        <button
+        </AButton>
+        <AButton
           type="button"
           onClick={handleDownload}
           disabled={!archive?.exists || exporting || importing}
           title="Сервер отдаст файл странице (в 6 потоков, с прогрессом), страница сохранит его на ваш диск уже скачанным"
-          className="rounded-[var(--radius-btn)] border-2 border-[var(--color-primary)] px-4 py-2 text-sm font-medium text-[var(--color-primary)] hover:bg-[var(--color-primary)] hover:text-white disabled:opacity-60"
+          variant="secondary"
+          size="md"
         >
           ⬇️ Скачать ZIP
-        </button>
-        <button
+        </AButton>
+        <AButton
           type="button"
           onClick={() => fileInputRef.current?.click()}
           disabled={importing || exporting}
-          className="rounded-[var(--radius-btn)] border-2 border-[var(--color-border)] px-4 py-2 text-sm font-medium text-[var(--color-body)] hover:bg-[var(--color-bg-soft)] disabled:opacity-60"
+          variant="secondary"
+          size="md"
         >
           {importing
             ? `Загружаем… ${importPct > 0 && importPct < 100 ? importPct + "%" : ""}`
             : "📥 Импорт ZIP"}
-        </button>
+        </AButton>
         <input
           ref={fileInputRef}
           type="file"
@@ -305,7 +316,7 @@ export function ProductsImportExport() {
       {error && (
         <div className="mt-3 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
           {error}
-          <button onClick={() => setError(null)} className="ml-3 text-xs underline">закрыть</button>
+          <AButton onClick={() => setError(null)} variant="ghost" size="sm" className="ml-3 text-xs underline">закрыть</AButton>
         </div>
       )}
 
@@ -386,9 +397,9 @@ export function ProductsImportExport() {
             </details>
           )}
 
-          <button onClick={() => setResult(null)} className="mt-2 text-xs text-green-800 underline">
+          <AButton onClick={() => setResult(null)} variant="ghost" size="sm" className="mt-2 text-xs text-green-800 underline">
             скрыть
-          </button>
+          </AButton>
         </div>
       )}
     </div>

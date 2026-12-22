@@ -12,6 +12,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { PAGE_TEXTS, TEXT_PREFIX } from "@/lib/page-texts";
 import { useDirtyGuard } from "./useDirtyGuard";
+import { AButton, AInput, ATextarea } from "./glass-kit";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "/api";
 
@@ -109,8 +110,7 @@ export function PageTextsEditor() {
     }
   }
 
-  const input =
-    "w-full rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm focus:border-[var(--color-primary)] focus:outline-none";
+  /* Task 177: классы полей переехали в адаптеры glass-kit (inputCls) */
   const label = "mb-1 block text-sm font-medium text-[var(--color-heading)]";
 
   if (loading) {
@@ -132,15 +132,13 @@ export function PageTextsEditor() {
           {PAGE_TEXTS.map((p) => {
             const count = p.texts.filter((t) => (drafts[t.key] ?? "") !== "").length;
             return (
-              <button
+              <AButton
                 key={p.id}
                 type="button"
                 onClick={() => setActiveId(p.id)}
-                className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm transition ${
-                  p.id === page?.id
-                    ? "bg-[var(--color-primary)] text-white"
-                    : "text-[var(--color-body)] hover:bg-[var(--color-bg-soft)]"
-                }`}
+                size="md"
+                variant={p.id === page?.id ? "primary" : "ghost"}
+                className="flex w-full items-center justify-between text-left"
               >
                 <span className="truncate">{p.title}</span>
                 {count > 0 && (
@@ -155,7 +153,7 @@ export function PageTextsEditor() {
                     {count}
                   </span>
                 )}
-              </button>
+              </AButton>
             );
           })}
         </nav>
@@ -175,14 +173,15 @@ export function PageTextsEditor() {
             {savedAt && (
               <span className="text-sm text-green-700">✓ Сохранено в {savedAt}</span>
             )}
-            <button
+            <AButton
               type="button"
               onClick={save}
               disabled={saving || dirty.size === 0}
-              className="rounded-[var(--radius-btn)] bg-[var(--color-primary)] px-6 py-2 text-sm font-medium text-white transition hover:bg-[var(--color-primary-hover)] disabled:opacity-50"
+              variant="primary"
+              size="md"
             >
               {saving ? "Сохраняем…" : "Сохранить"}
-            </button>
+            </AButton>
           </div>
         </div>
 
@@ -208,32 +207,32 @@ export function PageTextsEditor() {
                   )}
                 </label>
                 {t.area ? (
-                  <textarea
+                  <ATextarea
                     value={value}
                     onChange={(e) => setDraft(t.key, e.target.value)}
                     rows={3}
                     placeholder={def}
-                    className={input}
                   />
                 ) : (
-                  <input
+                  <AInput
                     type="text"
                     value={value}
                     onChange={(e) => setDraft(t.key, e.target.value)}
                     placeholder={def}
-                    className={input}
                   />
                 )}
                 <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-[var(--color-muted)]">
                   <span>Пусто = «{def.length > 60 ? def.slice(0, 60) + "…" : def}»</span>
                   {changed && (
-                    <button
+                    <AButton
                       type="button"
                       onClick={() => resetField(t.key)}
+                      variant="ghost"
+                      size="sm"
                       className="text-[var(--color-primary)] underline-offset-2 hover:underline"
                     >
                       вернуть по умолчанию
-                    </button>
+                    </AButton>
                   )}
                 </p>
                 {t.hint && (

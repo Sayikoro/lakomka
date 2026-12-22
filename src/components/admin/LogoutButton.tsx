@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { AButton } from "./glass-kit";
 
 export function LogoutButton() {
   const router = useRouter();
@@ -24,11 +25,8 @@ export function LogoutButton() {
   }
 
   return (
-    <button
-      onClick={logout}
-      className="text-sm text-[var(--color-muted)] hover:text-[var(--color-primary)]"
-    >
+    <AButton type="button" variant="ghost" size="sm" onClick={() => void logout()}>
       Выйти
-    </button>
+    </AButton>
   );
 }

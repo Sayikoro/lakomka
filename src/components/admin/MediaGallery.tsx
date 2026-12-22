@@ -17,6 +17,7 @@ import {
   STORAGE_ACCEPT_VIDEO,
   uploadToStorage,
 } from "@/lib/file-storage";
+import { AButton, AInput, ASelect } from "./glass-kit";
 
 export type GalleryKind = "image" | "video";
 
@@ -177,20 +178,24 @@ export function MediaGallery({ open, onClose, onPick, accept = "all", apiUrl = "
     }
   }
 
-  // при открытии: видео — рекурсивный поиск, остальное — с корня media
+  // при открытии: видео — рекурсивный поиск, остальное — с корня media.
+  // Сброс стейта — через микрозадачу (правило react-hooks/set-state-in-effect,
+  // тот же паттерн, что в SettingsTabs): поведение не меняется.
   useEffect(() => {
     if (open) {
-      setPath("media");
-      setSelected([]);
-      setSearch("");
-      setFilter(accept);
-      setError(null);
-      setVideos(null);
-      if (accept === "video") {
-        void loadVideos(null);
-      } else {
-        load("media");
-      }
+      void Promise.resolve().then(() => {
+        setPath("media");
+        setSelected([]);
+        setSearch("");
+        setFilter(accept);
+        setError(null);
+        setVideos(null);
+        if (accept === "video") {
+          void loadVideos(null);
+        } else {
+          load("media");
+        }
+      });
     }
   }, [open, accept, load, loadVideos]);
 
@@ -297,13 +302,15 @@ export function MediaGallery({ open, onClose, onPick, accept = "all", apiUrl = "
                 выберите картинки и видео
               </span>
             </h3>
-            <button
+            <AButton
               type="button"
               onClick={onClose}
-              className="rounded-lg px-2 py-1 text-sm text-[var(--color-muted)] hover:text-[var(--color-heading)]"
+              size="sm"
+              variant="ghost"
+              className="text-[var(--color-muted)] hover:text-[var(--color-heading)]"
             >
               ✕
-            </button>
+            </AButton>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {filter === "video" ? (
@@ -315,24 +322,26 @@ export function MediaGallery({ open, onClose, onPick, accept = "all", apiUrl = "
                   Все видео сайта{videoFolder ? ` · папка «${videoFolder}»` : " · во всех папках"}
                   {!loading && videos !== null ? ` · найдено: ${videos.length}` : ""}
                 </span>
-                <input
+                <AInput
                   value={videoRoot}
                   onChange={(e) => setVideoRoot(e.target.value)}
                   onKeyDown={(e) => {
                     if (e.key === "Enter") void saveVideoFolder(videoRoot);
                   }}
                   placeholder="папка внутри /uploads (пусто = везде)"
-                  className="w-56 rounded-lg border border-[var(--color-border)] px-2.5 py-1.5 text-xs focus:border-[var(--color-primary)] focus:outline-none"
+                  className="w-56"
+                  compact
                 />
-                <button
+                <AButton
                   type="button"
                   onClick={() => void saveVideoFolder(videoRoot)}
                   disabled={savingFolder}
                   title="Сохранить папку в настройках и показать видео из неё (пусто — искать везде)"
-                  className="rounded-lg border border-[var(--color-border)] px-2.5 py-1.5 text-xs font-medium text-[var(--color-body)] transition hover:border-[var(--color-primary)] hover:text-[var(--color-primary)] disabled:opacity-40"
+                  size="sm"
+                  variant="secondary"
                 >
                   {savingFolder ? "Сохраняем…" : "Запомнить и искать"}
-                </button>
+                </AButton>
               </>
             ) : (
               <div className="flex min-w-0 flex-wrap items-center gap-1 text-sm">
@@ -367,7 +376,7 @@ export function MediaGallery({ open, onClose, onPick, accept = "all", apiUrl = "
                   e.target.value = "";
                 }}
               />
-              <button
+              <AButton
                 type="button"
                 onClick={() => galleryInputRef.current?.click()}
                 disabled={upPct !== null}
@@ -378,14 +387,16 @@ export function MediaGallery({ open, onClose, onPick, accept = "all", apiUrl = "
                       : "Загрузить файлы в раздел «media»"
                     : `Загрузить файлы в «${path}»`
                 }
-                className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--color-border)] px-3 py-1.5 text-sm font-medium text-[var(--color-body)] transition hover:border-[var(--color-primary)] hover:text-[var(--color-primary)] disabled:pointer-events-none disabled:opacity-40"
+                size="sm"
+                variant="secondary"
+                className="flex cursor-pointer items-center gap-1.5"
               >
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                   <path d="M12 16V4M6.5 9.5 12 4l5.5 5.5" />
                   <path d="M4 20h16" />
                 </svg>
                 {upPct !== null ? `Загрузка… ${upPct}%` : "Загрузить"}
-              </button>
+              </AButton>
               {accept === "all" && (
                 <div className="flex overflow-hidden rounded-lg border border-[var(--color-border)] text-xs">
                   {([["all", "Все"], ["image", "Картинки"], ["video", "Видео"]] as const).map(([k, label]) => (
@@ -407,12 +418,13 @@ export function MediaGallery({ open, onClose, onPick, accept = "all", apiUrl = "
                   ))}
                 </div>
               )}
-              <input
+              <AInput
                 type="search"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder={filter === "video" ? "Поиск по имени…" : "Поиск в папке…"}
-                className="w-40 rounded-lg border border-[var(--color-border)] px-3 py-1.5 text-sm placeholder:text-xs focus:border-[var(--color-primary)] focus:outline-none"
+                className="w-40"
+                compact
               />
             </div>
           </div>
@@ -420,53 +432,52 @@ export function MediaGallery({ open, onClose, onPick, accept = "all", apiUrl = "
               Только для файлов (в режиме видео тоже работает). */}
           <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
             <span className="text-[var(--color-muted)]">Размер ≥</span>
-            <select
+            <ASelect
               value={minSizeKb}
               onChange={(e) => setMinSizeKb(Number(e.target.value))}
               aria-label="Минимальный размер файла"
-              className="rounded-lg border border-[var(--color-border)] bg-[var(--color-card)] px-2 py-1 text-xs"
             >
-              <option value={0}>любой</option>
-              <option value={100}>100 КБ</option>
-              <option value={500}>500 КБ</option>
-              <option value={1024}>1 МБ</option>
-              <option value={5120}>5 МБ</option>
-            </select>
+              <option value="0">любой</option>
+              <option value="100">100 КБ</option>
+              <option value="500">500 КБ</option>
+              <option value="1024">1 МБ</option>
+              <option value="5120">5 МБ</option>
+            </ASelect>
             <span className="text-[var(--color-muted)]">Дата с</span>
-            <input
+            <AInput
               type="date"
               value={dateFrom}
               onChange={(e) => setDateFrom(e.target.value)}
               aria-label="Дата от"
-              className="rounded-lg border border-[var(--color-border)] bg-[var(--color-card)] px-2 py-1 text-xs"
+              compact
             />
             <span className="text-[var(--color-muted)]">по</span>
-            <input
+            <AInput
               type="date"
               value={dateTo}
               onChange={(e) => setDateTo(e.target.value)}
               aria-label="Дата до"
-              className="rounded-lg border border-[var(--color-border)] bg-[var(--color-card)] px-2 py-1 text-xs"
+              compact
             />
             <span className="text-[var(--color-muted)]">Сортировка</span>
-            <select
+            <ASelect
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as "name" | "new" | "size")}
               aria-label="Сортировка файлов"
-              className="rounded-lg border border-[var(--color-border)] bg-[var(--color-card)] px-2 py-1 text-xs"
             >
               <option value="new">сначала новые</option>
               <option value="name">по имени</option>
               <option value="size">по размеру</option>
-            </select>
+            </ASelect>
             {(minSizeKb > 0 || dateFrom || dateTo) && (
-              <button
+              <AButton
                 type="button"
                 onClick={() => { setMinSizeKb(0); setDateFrom(""); setDateTo(""); }}
-                className="rounded border border-[var(--color-border)] px-2 py-1 hover:border-[var(--color-primary)]"
+                size="sm"
+                variant="secondary"
               >
                 сбросить фильтры
-              </button>
+              </AButton>
             )}
           </div>
         </div>
@@ -581,21 +592,21 @@ export function MediaGallery({ open, onClose, onPick, accept = "all", apiUrl = "
               ? `Выбрано: ${selected.length} (${selected.map((s) => s.name).slice(0, 3).join(", ")}${selected.length > 3 ? "…" : ""})`
               : "Кликайте по плиткам, чтобы отметить файлы. Папки открываются кликом."}
           </p>
-          <button
+          <AButton
             type="button"
             onClick={onClose}
-            className="rounded-[var(--radius-btn)] border border-[var(--color-border)] px-4 py-2 text-sm"
+            variant="secondary"
           >
             Отмена
-          </button>
-          <button
+          </AButton>
+          <AButton
             type="button"
             disabled={selected.length === 0}
             onClick={() => { onPick(selected); onClose(); }}
-            className="rounded-[var(--radius-btn)] bg-[var(--color-primary)] px-5 py-2 text-sm font-medium text-white transition hover:bg-[var(--color-primary-hover)] disabled:opacity-50"
+            variant="primary"
           >
             Добавить выбранные{selected.length > 0 ? ` (${selected.length})` : ""}
-          </button>
+          </AButton>
         </div>
       </div>
     </div>

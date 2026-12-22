@@ -6,6 +6,7 @@
  * тумблер авто-блока IP после перебора паролей (auto_block_logins). */
 
 import { useCallback, useEffect, useState } from "react";
+import { AButton, ACheckbox } from "./glass-kit";
 
 interface RateLimitItem {
   route: string;
@@ -91,8 +92,7 @@ export function RateLimitsPanel() {
       <section className="rounded-[var(--radius-card)] border border-[var(--color-border)] bg-[var(--color-card)] p-5">
         <h3 className="mb-1 text-base font-semibold text-[var(--color-heading)]">Авто-блок перебора паролей</h3>
         <label className="mt-2 flex cursor-pointer items-center gap-3 text-sm" data-testid="auto-block-row">
-          <input
-            type="checkbox"
+          <ACheckbox
             checked={autoBlock === "1"}
             onChange={(e) => void saveAutoBlock(e.target.checked)}
             disabled={busy || autoBlock === null}
@@ -112,15 +112,16 @@ export function RateLimitsPanel() {
       <section className="rounded-[var(--radius-card)] border border-[var(--color-border)] bg-[var(--color-card)] p-5">
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-base font-semibold text-[var(--color-heading)]">Rate-limit (щит витрины)</h3>
-          <button
+          <AButton
             type="button"
+            variant="secondary"
+            size="sm"
             onClick={() => void clearLimits()}
             disabled={busy}
-            className="rounded-lg border border-[var(--color-border)] px-3 py-1.5 text-xs font-medium transition hover:border-[var(--color-primary)] hover:text-[var(--color-primary)] disabled:opacity-40"
             data-testid="rl-clear"
           >
             {busy ? "…" : "Сбросить все лимиты"}
-          </button>
+          </AButton>
         </div>
         <p className="mb-3 text-xs text-[var(--color-muted)]">
           Активные счётчики за сутки: маршрут, маска IP, попадания. Если кто-то ловит 429 — здесь видно кто.

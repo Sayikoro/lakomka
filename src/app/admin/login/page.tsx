@@ -7,6 +7,7 @@
 
 import { useState, Suspense, useEffect } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { AButton, AInput } from "@/components/admin/glass-kit";
 
 function LoginForm() {
   const router = useRouter();
@@ -173,7 +174,7 @@ function LoginForm() {
             >
               Email
             </label>
-            <input
+            <AInput
               id="login-email"
               type="email"
               value={email}
@@ -188,7 +189,7 @@ function LoginForm() {
             >
               Пароль
             </label>
-            <input
+            <AInput
               id="login-password"
               type="password"
               value={password}
@@ -205,7 +206,7 @@ function LoginForm() {
                 >
                   Код двухфакторной проверки
                 </label>
-                <input
+                <AInput
                   id="login-totp"
                   inputMode="numeric"
                   autoComplete="one-time-code"
@@ -215,7 +216,8 @@ function LoginForm() {
                   autoFocus
                   required
                   data-testid="login-totp"
-                  className="mb-4 w-full tracking-[0.3em]"
+                  className="mb-4 w-full"
+                  inputClassName="tracking-[0.3em]"
                 />
                 <p className="-mt-2 mb-4 text-xs text-[var(--color-muted)]">
                   Код из приложения-аутентификатора, привязанного к вашему аккаунту.
@@ -229,13 +231,15 @@ function LoginForm() {
               </div>
             )}
 
-            <button
+            <AButton
               type="submit"
+              size="lg"
+              variant="primary"
               disabled={submitting}
-              className="w-full rounded-[var(--radius-btn)] bg-[var(--color-primary)] px-6 py-3 font-medium text-white shadow-sm transition hover:bg-[var(--color-primary-hover)] disabled:opacity-60"
+              className="w-full"
             >
               {submitting ? "Входим…" : "Войти"}
-            </button>
+            </AButton>
           </form>
 
           <p className="mt-6 text-center text-xs text-[var(--color-muted)]">

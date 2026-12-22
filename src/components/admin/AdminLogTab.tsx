@@ -6,6 +6,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { parseStamp } from "@/lib/stamps";
+import { AButton } from "./glass-kit";
 
 interface LogItem {
   id: number;
@@ -121,13 +122,14 @@ export function AdminLogTab() {
             Последние операции админки: товары, файлы, настройки, заказы. Всего записей: {total}.
           </p>
         </div>
-        <button
+        <AButton
           type="button"
+          variant="secondary"
+          size="sm"
           onClick={() => void load()}
-          className="rounded-lg border border-[var(--color-border)] px-3 py-1.5 text-sm hover:border-[var(--color-primary)] hover:text-[var(--color-primary)]"
         >
           Обновить
-        </button>
+        </AButton>
       </div>
 
       {error && (

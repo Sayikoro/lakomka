@@ -37,6 +37,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { useConfirm, useToast } from "@/components/admin/Feedback";
 import { DailyChart, type DayRow } from "@/components/admin/DailyChart";
+/* Task 177: контролы — адаптеры стеклянной темы */
+import { AButton, AInput, ASelect } from "@/components/admin/glass-kit";
 import { fmtKhabClock, parseStamp } from "@/lib/stamps";
 import { ORDER_STATUS_LABELS } from "@/lib/order-status";
 
@@ -686,40 +688,41 @@ function TablePager({
         Показано {fmtNum(from)}–{fmtNum(to)} из {fmtNum(total)}
       </span>
       <div className="flex flex-wrap items-center gap-2">
-        <select
+        <ASelect
           aria-label="Строк на странице"
           data-testid={sizeTestid}
           value={perPage}
           onChange={(e) => onPerPage(Number(e.target.value))}
-          className="rounded-lg border border-[var(--color-border)] bg-[var(--color-card)] px-2 py-1 text-xs text-[var(--color-body)]"
         >
           {[20, 50, 100].map((n) => (
             <option key={n} value={n}>
               {n} строк
             </option>
           ))}
-        </select>
-        <button
+        </ASelect>
+        <AButton
           type="button"
           data-testid={prevTestid}
           disabled={page <= 1}
           onClick={() => onPage(Math.max(1, page - 1))}
-          className="rounded-lg border border-[var(--color-border)] px-3 py-1 text-xs disabled:opacity-40"
+          variant="secondary"
+          size="sm"
         >
           ‹ Назад
-        </button>
+        </AButton>
         <span className="text-xs text-[var(--color-muted)]">
           стр. {fmtNum(page)} из {fmtNum(pages)}
         </span>
-        <button
+        <AButton
           type="button"
           data-testid={nextTestid}
           disabled={page >= pages}
           onClick={() => onPage(Math.min(pages, page + 1))}
-          className="rounded-lg border border-[var(--color-border)] px-3 py-1 text-xs disabled:opacity-40"
+          variant="secondary"
+          size="sm"
         >
           Вперёд ›
-        </button>
+        </AButton>
       </div>
     </div>
   );
@@ -1155,7 +1158,7 @@ export default function AdminAnalyticsPage() {
             data-testid="analytics-period"
           >
             {[1, 3, 7, 30].map((d) => (
-              <button
+              <AButton
                 key={d}
                 type="button"
                 onClick={() => {
@@ -1166,14 +1169,15 @@ export default function AdminAnalyticsPage() {
                   setBotsPage(1);
                   setVisitorPage(1);
                 }}
-                className={`px-3 py-1.5 text-sm transition-colors ${
+                variant={
                   days === d && !custom.from && !custom.to
-                    ? "bg-[var(--color-primary)] text-white"
-                    : "bg-[var(--color-card)] text-[var(--color-body)] hover:bg-[var(--color-bg-soft)]"
-                }`}
+                    ? "primary"
+                    : "secondary"
+                }
+                size="sm"
               >
                 {d === 1 ? "Сегодня" : `${d} дн.`}
-              </button>
+              </AButton>
             ))}
           </div>
           {/* Task 152: произвольный период дат */}
@@ -1182,56 +1186,61 @@ export default function AdminAnalyticsPage() {
             data-testid="analytics-custom-period"
           >
             <span className="text-xs text-[var(--color-muted)]">с</span>
-            <input
+            <AInput
               type="date"
               value={custom.from}
               onChange={(e) => setCustom((c) => ({ ...c, from: e.target.value }))}
               aria-label="Период с даты"
               data-testid="analytics-from"
-              className="rounded-md border border-[var(--color-border)] px-1.5 py-1 text-sm text-[var(--color-heading)]"
+              compact
+              className="w-auto"
             />
             <span className="text-xs text-[var(--color-muted)]">по</span>
-            <input
+            <AInput
               type="date"
               value={custom.to}
               onChange={(e) => setCustom((c) => ({ ...c, to: e.target.value }))}
               aria-label="Период по дату"
               data-testid="analytics-to"
-              className="rounded-md border border-[var(--color-border)] px-1.5 py-1 text-sm text-[var(--color-heading)]"
+              compact
+              className="w-auto"
             />
             {(custom.from || custom.to) && (
-              <button
+              <AButton
                 type="button"
                 onClick={() => setCustom({ from: "", to: "" })}
                 aria-label="Сбросить произвольный период"
                 title="Вернуться к кнопкам периода"
-                className="rounded-md px-1.5 py-0.5 text-xs text-[var(--color-muted)] hover:bg-[var(--color-bg-soft)] hover:text-[var(--color-heading)]"
+                variant="ghost"
+                size="sm"
               >
                 ✕
-              </button>
+              </AButton>
             )}
           </div>
-          <button
+          <AButton
             type="button"
             onClick={() => {
               void load();
               void loadVisitors();
             }}
             data-testid="analytics-refresh"
-            className="rounded-[10px] border border-[var(--color-border)] bg-[var(--color-card)] px-3 py-1.5 text-sm text-[var(--color-body)] hover:bg-[var(--color-bg-soft)]"
+            variant="secondary"
+            size="sm"
             title="Обновить все таблицы (сводка, визиты, посетители, боты)"
           >
             ⟳ Обновить
-          </button>
+          </AButton>
           {isSuper && (
-            <button
+            <AButton
               type="button"
               onClick={() => void wipeAnalytics()}
               data-testid="analytics-wipe"
-              className="rounded-[10px] border border-red-200 px-3 py-1.5 text-sm text-red-600 hover:bg-red-50"
+              variant="danger"
+              size="sm"
             >
               Очистить аналитику
-            </button>
+            </AButton>
           )}
         </div>
       </div>
@@ -1648,21 +1657,18 @@ export default function AdminAnalyticsPage() {
                 ["blocked", "Заблокированные"],
               ] as const
             ).map(([key, label]) => (
-              <button
+              <AButton
                 key={key}
                 type="button"
                 onClick={() => {
                   setSessionFilter(key);
                   setSessionPage(1);
                 }}
-                className={`px-3 py-1.5 transition-colors ${
-                  sessionFilter === key
-                    ? "bg-[var(--color-primary)] text-white"
-                    : "bg-[var(--color-card)] text-[var(--color-body)] hover:bg-[var(--color-bg-soft)]"
-                }`}
+                variant={sessionFilter === key ? "primary" : "secondary"}
+                size="sm"
               >
                 {label}
-              </button>
+              </AButton>
             ))}
           </div>
         </header>
@@ -1754,25 +1760,28 @@ export default function AdminAnalyticsPage() {
                         )}
                       </td>
                       <td className="whitespace-nowrap px-4 py-2 text-right">
-                        <button
+                        <AButton
                           type="button"
                           onClick={() => void openTimeline(s)}
-                          className="rounded-lg border border-[var(--color-border)] px-2 py-1 text-xs hover:bg-[var(--color-bg-soft)]"
+                          variant="secondary"
+                          size="sm"
                           title="Показать визит по шагам: страницы, клики, корзина, заказ"
                         >
                           🧭 Визит
-                        </button>{" "}
-                        <button
+                        </AButton>{" "}
+                        <AButton
                           type="button"
                           onClick={() => void toggleBlock(s)}
-                          className={`rounded-lg border px-2 py-1 text-xs ${
+                          variant={s.blocked === 1 ? "secondary" : "danger"}
+                          size="sm"
+                          className={
                             s.blocked === 1
                               ? "border-green-200 text-green-700 hover:bg-green-50"
-                              : "border-red-200 text-red-600 hover:bg-red-50"
-                          }`}
+                              : undefined
+                          }
                         >
                           {s.blocked === 1 ? "✅ Разблокировать" : "⛔ Блокировать"}
-                        </button>
+                        </AButton>
                       </td>
                     </tr>
                   ))}
@@ -1821,21 +1830,18 @@ export default function AdminAnalyticsPage() {
               ["order", "Заказы"],
               ["bot", "Боты"],
             ] as const).map(([value, label]) => (
-              <button
+              <AButton
                 key={value}
                 type="button"
                 onClick={() => {
                   setVisitorFilter(value);
                   setVisitorPage(1);
                 }}
-                className={`rounded-[calc(var(--radius-btn)-2px)] px-3 py-1 text-xs font-medium transition-colors ${
-                  visitorFilter === value
-                    ? "bg-[var(--color-primary)] text-white"
-                    : "text-[var(--color-body)] hover:bg-[var(--color-bg-soft)]"
-                }`}
+                variant={visitorFilter === value ? "primary" : "secondary"}
+                size="sm"
               >
                 {label}
-              </button>
+              </AButton>
             ))}
           </div>
         </header>
@@ -2010,13 +2016,14 @@ export default function AdminAnalyticsPage() {
                     <td className="px-4 py-2 text-right">{b.paths}</td>
                     <td className="whitespace-nowrap px-4 py-2 text-[13px]">{fmtTime(b.last_seen)}</td>
                     <td className="px-4 py-2 text-right">
-                      <button
+                      <AButton
                         type="button"
                         onClick={() => void blockBot(b)}
-                        className="rounded-lg border border-red-200 px-2 py-1 text-xs text-red-600 hover:bg-red-50"
+                        variant="danger"
+                        size="sm"
                       >
                         ⛔ Блокировать
-                      </button>
+                      </AButton>
                     </td>
                   </tr>
                 ))}
@@ -2050,15 +2057,17 @@ export default function AdminAnalyticsPage() {
                 <li key={b.ip_hash} className="flex items-center justify-between gap-3 text-[13px]">
                   <span className="font-mono">{b.ip_mask || b.ip_hash.slice(0, 12) + "…"}</span>
                   <span className="truncate text-[var(--color-muted)]">{b.reason}</span>
-                  <button
+                  <AButton
                     type="button"
                     onClick={() =>
                       void toggleBlock({ ip_hash: b.ip_hash, ip_mask: b.ip_mask, blocked: 1 })
                     }
-                    className="shrink-0 rounded-lg border border-green-200 px-2 py-0.5 text-xs text-green-700 hover:bg-green-50"
+                    variant="secondary"
+                    size="sm"
+                    className="shrink-0 border-green-200 text-green-700 hover:bg-green-50"
                   >
                     ✅ Разблокировать
-                  </button>
+                  </AButton>
                 </li>
               ))}
             </ul>
@@ -2241,14 +2250,15 @@ export default function AdminAnalyticsPage() {
                   </details>
                 )}
               </div>
-              <button
+              <AButton
                 type="button"
                 onClick={() => setTimelineSession(null)}
-                className="rounded-lg px-2 py-1 text-sm text-[var(--color-muted)] hover:bg-[var(--color-bg-soft)]"
+                variant="ghost"
+                size="md"
                 aria-label="Закрыть"
               >
                 ✕
-              </button>
+              </AButton>
             </div>
 
             {/* Ход визита: шаги по страницам — клики внутри своего шага */}
@@ -2276,17 +2286,18 @@ export default function AdminAnalyticsPage() {
                 {/* Task 170: длинные визиты не обрезаются — догрузка по 100 */}
                 {timeline.length < timelineTotal && (
                   <div className="mt-3 text-center">
-                    <button
+                    <AButton
                       type="button"
                       data-testid="analytics-load-more"
                       onClick={() => void loadMoreTimeline()}
                       disabled={timelineLoadingMore}
-                      className="rounded-[10px] border border-[var(--color-border)] bg-[var(--color-card)] px-4 py-1.5 text-sm text-[var(--color-body)] hover:bg-[var(--color-bg-soft)] disabled:opacity-50"
+                      variant="secondary"
+                      size="md"
                     >
                       {timelineLoadingMore
                         ? "Загружаем…"
                         : `Показать ещё (${fmtNum(timelineTotal - timeline.length)})`}
-                    </button>
+                    </AButton>
                     <p className="mt-1 text-[11px] text-[var(--color-muted)]">
                       Загружено {fmtNum(timeline.length)} из {fmtNum(timelineTotal)} событий визита
                     </p>
@@ -2362,14 +2373,15 @@ export default function AdminAnalyticsPage() {
                   </span>
                 </div>
               </div>
-              <button
+              <AButton
                 type="button"
                 onClick={() => setVisitorCard(null)}
-                className="rounded-lg px-2 py-1 text-sm text-[var(--color-muted)] hover:bg-[var(--color-bg-soft)]"
+                variant="ghost"
+                size="md"
                 aria-label="Закрыть карточку"
               >
                 ✕
-              </button>
+              </AButton>
             </div>
 
             {visitorDetailLoading && (

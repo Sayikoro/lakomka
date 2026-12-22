@@ -15,6 +15,9 @@ const eslintConfig = defineConfig([
     // Vendored library (copied verbatim, MIT): правило «COPY VERBATIM» запрещает
     // правки движка, поэтому и линтить его не нужно (Task 175).
     "src/components/liquid-glass/**",
+    // Playwright-скрипты проверок (Node, не часть сборки; require по дизайну)
+    "scripts/task*-shots.cjs",
+    "scripts/task*-e2e.cjs",
   ]),
 ]);
 

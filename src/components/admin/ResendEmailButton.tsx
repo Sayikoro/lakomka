@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { AButton } from "./glass-kit";
 
 /**
  * Кнопка «Отправить клиенту» — повторная отправка письма о заказе.
@@ -50,14 +51,16 @@ export function ResendEmailButton({
 
   return (
     <div>
-      <button
+      <AButton
         type="button"
+        variant="danger"
+        size="md"
+        className="inline-flex items-center gap-2"
         onClick={resend}
         disabled={state === "sending"}
-        className="inline-flex items-center gap-2 rounded-[var(--radius-btn)] bg-red-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-700 disabled:cursor-wait disabled:opacity-60"
       >
         {state === "sending" ? "Отправляем…" : "Отправить клиенту"}
-      </button>
+      </AButton>
       {state === "done" && <p className="mt-2 text-sm font-medium text-green-700">{msg}</p>}
       {state === "error" && <p className="mt-2 text-sm font-medium text-red-700">{msg}</p>}
     </div>

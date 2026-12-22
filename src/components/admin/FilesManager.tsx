@@ -22,6 +22,7 @@ import { useDownloads } from "@/components/admin/downloads/Downloads";
 import { useConfirm } from "@/components/admin/Feedback";
 import { parseStamp } from "@/lib/stamps";
 import { STORAGE_ACCEPT, uploadToStorage } from "@/lib/file-storage";
+import { AButton, AInput, ACheckbox } from "./glass-kit";
 
 interface Entry {
   name: string;
@@ -1095,7 +1096,7 @@ export function FilesManager() {
               <ToolButton label="Обновить" onClick={refresh}>
                 <path d="M17 8a7 7 0 1 0 2 5M19 4v5h-5" />
               </ToolButton>
-              <button
+              <AButton
                 type="button"
                 aria-pressed={!confirmDelete}
                 onClick={() => {
@@ -1113,22 +1114,20 @@ export function FilesManager() {
                     ? "Подтверждение удаления включено (кликните, чтобы удалять без вопроса)"
                     : "Удаление без подтверждения (кликните, чтобы вернуть вопрос)"
                 }
-                className={`rounded-md border bg-[var(--color-card)] p-1.5 transition ${
-                  confirmDelete
-                    ? "border-[var(--color-border)] text-[var(--color-body)] hover:border-[var(--color-primary)] hover:text-[var(--color-primary)]"
-                    : "border-amber-300 bg-amber-50 text-amber-700"
-                }`}
+                size="sm"
+                variant="secondary"
+                className={confirmDelete ? "bg-[var(--color-card)]" : "border-amber-300 bg-amber-50 text-amber-700"}
               >
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                   <path d="M12 3l7 2.6v5.1c0 4.3-2.8 8-7 9.3-4.2-1.3-7-5-7-9.3V5.6L12 3z" />
                   <path d="M10.2 9.7a1.9 1.9 0 1 1 2.7 1.8c-.6.3-.9.7-.9 1.4" />
                   <circle cx="12" cy="15.2" r="0.4" fill="currentColor" stroke="none" />
                 </svg>
-              </button>
+              </AButton>
             </div>
 
             {/* Загрузить свои файлы в открытую папку (медиа и т.д.) */}
-            <button
+            <AButton
               type="button"
               onClick={() => fileInputRef.current?.click()}
               disabled={!path || uploadPct !== null}
@@ -1137,17 +1136,19 @@ export function FilesManager() {
                   ? `Загрузить файлы в «${folder?.title ?? path}»`
                   : "Откройте папку, чтобы загрузить файлы"
               }
-              className="flex cursor-pointer items-center gap-1.5 rounded-md border border-[var(--color-border)] bg-[var(--color-card)] px-2.5 py-1.5 text-xs font-medium text-[var(--color-body)] transition hover:border-[var(--color-primary)] hover:text-[var(--color-primary)] disabled:pointer-events-none disabled:opacity-40"
+              size="sm"
+              variant="secondary"
+              className="flex cursor-pointer items-center gap-1.5"
             >
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                 <path d="M12 16V4M6.5 9.5 12 4l5.5 5.5" />
                 <path d="M4 20h16" />
               </svg>
               Загрузить
-            </button>
+            </AButton>
 
             {/* Создать свою папку в открытой директории */}
-            <button
+            <AButton
               type="button"
               onClick={() => {
                 setMkdirName("");
@@ -1159,40 +1160,46 @@ export function FilesManager() {
                   ? `Создать папку в «${folder?.title ?? path}»`
                   : "Откройте раздел, чтобы создать папку"
               }
-              className="flex cursor-pointer items-center gap-1.5 rounded-md border border-[var(--color-border)] bg-[var(--color-card)] px-2.5 py-1.5 text-xs font-medium text-[var(--color-body)] transition hover:border-[var(--color-primary)] hover:text-[var(--color-primary)] disabled:pointer-events-none disabled:opacity-40"
+              size="sm"
+              variant="secondary"
+              className="flex cursor-pointer items-center gap-1.5"
             >
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                 <path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h4.6l2 2.2h8.4A1.5 1.5 0 0 1 21 8.7v9.8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5v-12Z" />
                 <path d="M12 10.5v5M9.5 13h5" />
               </svg>
               Создать папку
-            </button>
+            </AButton>
 
             {/* Task 100/103: корзина и «неиспользуемые» — только в медиа */}
             {section === "media" && (
               <>
-                <button
+                <AButton
                   type="button"
                   onClick={() => {
                     setTrashOpen(true);
                     void loadTrash();
                   }}
                   title="Удалённые файлы: восстановить или удалить навсегда (храним 30 дней)"
-                  className="flex cursor-pointer items-center gap-1.5 rounded-md border border-[var(--color-border)] bg-[var(--color-card)] px-2.5 py-1.5 text-xs font-medium text-[var(--color-body)] transition hover:border-[var(--color-primary)] hover:text-[var(--color-primary)]"
+                  size="sm"
+                  variant="secondary"
+                  className="flex cursor-pointer items-center gap-1.5"
                 >
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                     <path d="M4 7h16M9.5 7V4.8A.8.8 0 0 1 10.3 4h3.4a.8.8 0 0 1 .8.8V7M6.5 7l.8 12.2a1.6 1.6 0 0 0 1.6 1.5h6.2a1.6 1.6 0 0 0 1.6-1.5L17.5 7" />
                   </svg>
                   Корзина
-                </button>
-                <button
+                </AButton>
+                <AButton
                   type="button"
                   onClick={() => {
                     setUnusedOpen(true);
                     void loadUnused();
                   }}
                   title="Файлы, не привязанные ни к одному товару — можно удалить и освободить место"
-                  className="flex cursor-pointer items-center gap-1.5 rounded-md border border-[var(--color-border)] bg-[var(--color-card)] px-2.5 py-1.5 text-xs font-medium text-[var(--color-body)] transition hover:border-[var(--color-primary)] hover:text-[var(--color-primary)]"
+                  size="sm"
+                  variant="secondary"
+                  className="flex cursor-pointer items-center gap-1.5"
                 >
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                     <path d="M4 19.5V6a2 2 0 0 1 2-2h9l5 5v10.5a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19.5Z" />
@@ -1200,7 +1207,7 @@ export function FilesManager() {
                     <path d="M8.5 13.5l2 2 4-4" />
                   </svg>
                   Неиспользуемые
-                </button>
+                </AButton>
               </>
             )}
             <input
@@ -1231,21 +1238,24 @@ export function FilesManager() {
               ))}
             </nav>
 
-            <input
+            <AInput
               value={filter}
               onChange={(e) => setFilter(e.target.value)}
               placeholder="Поиск в папке…"
-              className="w-36 rounded-lg border border-[var(--color-border)] px-2.5 py-1.5 text-sm outline-none focus:border-[var(--color-primary)] sm:w-44"
+              className="w-36 sm:w-44"
+              compact
             />
 
             <div className="flex items-center gap-1">
-              <button
+              <AButton
                 type="button"
                 onClick={() => setShowSidebar(true)}
-                className="rounded-md border border-[var(--color-border)] px-2 py-1.5 text-xs text-[var(--color-body)] md:hidden"
+                size="sm"
+                variant="secondary"
+                className="md:hidden"
               >
                 Папки
-              </button>
+              </AButton>
               <ViewToggle view={view} onChange={setView} />
             </div>
           </div>
@@ -1394,16 +1404,17 @@ export function FilesManager() {
                         </td>
                         <td className="px-3 py-2 text-right whitespace-nowrap">
                           {e.type === "file" && (
-                            <button
+                            <AButton
                               type="button"
                               onClick={() => downloadFile(e)}
-                              className="rounded-md border border-[var(--color-border)] px-2 py-1 text-xs font-medium text-[var(--color-body)] hover:border-[var(--color-primary)] hover:text-[var(--color-primary)]"
+                              size="sm"
+                              variant="secondary"
                             >
                               скачать
-                            </button>
+                            </AButton>
                           )}
                           {isVideoCompressible(e) && (
-                            <button
+                            <AButton
                               type="button"
                               onClick={() => void compressEntry(e)}
                               disabled={busy === entryPath}
@@ -1412,35 +1423,41 @@ export function FilesManager() {
                                   ? "Перекодировать MP4 с усилением сжатия (заменится, если станет меньше)"
                                   : "Конвертировать в MP4 (сжать, привязки товаров обновятся)"
                               }
-                              className="ml-1.5 rounded-md border border-[var(--color-border)] px-2 py-1 text-xs font-medium text-[var(--color-body)] hover:border-[var(--color-primary)] hover:text-[var(--color-primary)] disabled:opacity-50"
+                              size="sm"
+                              variant="secondary"
+                              className="ml-1.5"
                             >
                               {busy === entryPath ? "…" : "оптимизировать"}
-                            </button>
+                            </AButton>
                           )}
                           {canRename(e) && (
-                            <button
+                            <AButton
                               type="button"
                               onClick={() => {
                                 setRenameName(e.name);
                                 setRenameFor(e);
                               }}
                               disabled={busy === entryPath}
-                              className="ml-1.5 rounded-md border border-[var(--color-border)] px-2 py-1 text-xs font-medium text-[var(--color-body)] hover:border-[var(--color-primary)] hover:text-[var(--color-primary)] disabled:opacity-50"
+                              size="sm"
+                              variant="secondary"
+                              className="ml-1.5"
                             >
                               переим.
-                            </button>
+                            </AButton>
                           )}
                           {e.deletable && (
-                            <button
+                            <AButton
                               type="button"
                               onClick={() => removeEntry(e)}
                               disabled={busy === entryPath}
-                              className="ml-1.5 rounded-md border border-red-200 px-2 py-1 text-xs font-medium text-red-600 hover:bg-red-50 disabled:opacity-50"
+                              size="sm"
+                              variant="danger"
+                              className="ml-1.5"
                             >
                               {busy === entryPath ? "…" : "удалить"}
-                            </button>
+                            </AButton>
                           )}
-                          <button
+                          <AButton
                             type="button"
                             onClick={(ev) => {
                               ev.stopPropagation();
@@ -1449,10 +1466,12 @@ export function FilesManager() {
                             }}
                             title="Ещё действия (меню)"
                             aria-label="Ещё действия"
-                            className="ml-1.5 rounded-md border border-[var(--color-border)] px-2 py-1 text-xs font-medium text-[var(--color-body)] hover:border-[var(--color-primary)] hover:text-[var(--color-primary)]"
+                            size="sm"
+                            variant="secondary"
+                            className="ml-1.5"
                           >
                             ⋯
-                          </button>
+                          </AButton>
                         </td>
                       </tr>
                     );
@@ -1484,7 +1503,7 @@ export function FilesManager() {
                       }}
                     >
                       {canRename(e) && (
-                        <button
+                        <AButton
                           type="button"
                           onClick={() => {
                             setRenameName(e.name);
@@ -1492,24 +1511,28 @@ export function FilesManager() {
                           }}
                           disabled={busy === entryPath}
                           title="Переименовать"
-                          className="absolute top-1 right-6 hidden rounded-md px-1 text-xs text-[var(--color-muted)] hover:text-[var(--color-primary)] group-hover:block"
+                          size="sm"
+                          variant="ghost"
+                          className="absolute top-1 right-6 hidden group-hover:block text-xs text-[var(--color-muted)] hover:text-[var(--color-primary)]"
                         >
                           ✎
-                        </button>
+                        </AButton>
                       )}
                       {e.deletable && (
-                        <button
+                        <AButton
                           type="button"
                           onClick={() => removeEntry(e)}
                           disabled={busy === entryPath}
                           title="Удалить"
-                          className="absolute top-1 right-1 hidden rounded-md px-1 text-xs text-[var(--color-muted)] hover:text-red-600 group-hover:block"
+                          size="sm"
+                          variant="ghost"
+                          className="absolute top-1 right-1 hidden group-hover:block text-xs text-[var(--color-muted)] hover:text-red-600"
                         >
                           ✕
-                        </button>
+                        </AButton>
                       )}
                       {!e.deletable && (
-                        <button
+                        <AButton
                           type="button"
                           onClick={(ev) => {
                             ev.stopPropagation();
@@ -1518,10 +1541,12 @@ export function FilesManager() {
                           }}
                           title="Действия (меню)"
                           aria-label="Действия"
-                          className="absolute top-1 right-1 hidden rounded-md bg-white/80 px-1 text-xs text-[var(--color-muted)] hover:text-[var(--color-primary)] group-hover:block"
+                          size="sm"
+                          variant="ghost"
+                          className="absolute top-1 right-1 hidden group-hover:block text-xs bg-white/80 text-[var(--color-muted)] hover:text-[var(--color-primary)]"
                         >
                           ⋯
-                        </button>
+                        </AButton>
                       )}
                       <button
                         type="button"
@@ -1585,16 +1610,18 @@ export function FilesManager() {
                 )}
               </h3>
               {trashItems.length > 0 && (
-                <button
+                <AButton
                   type="button"
                   data-testid="trash-empty"
                   disabled={trashBusyId !== null}
                   onClick={() => void emptyTrash()}
                   title="Удалить всё из корзины навсегда (одно подтверждение)"
-                  className="shrink-0 rounded-lg border border-red-200 px-2.5 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50 disabled:opacity-50"
+                  size="sm"
+                  variant="danger"
+                  className="shrink-0"
                 >
                   {trashBusyId === "*" ? "Очищаем…" : "Очистить корзину"}
-                </button>
+                </AButton>
               )}
             </div>
             <p className="mb-4 text-xs text-[var(--color-muted)]">
@@ -1650,47 +1677,54 @@ export function FilesManager() {
                           {parseStamp(it.moved_at).toLocaleString("ru-RU", { timeZone: "Asia/Vladivostok", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}
                         </span>
                       </span>
-                      <button
+                      <AButton
                         type="button"
                         disabled={trashBusyId !== null || !!it.no_meta}
                         title={it.no_meta ? "Позиция без meta.json — путь возврата неизвестен. Скачайте файл и загрузите заново." : "Вернуть на прежнее место"}
                         onClick={() => void restoreTrashItem(it)}
-                        className="shrink-0 rounded-lg border border-[var(--color-border)] px-2.5 py-1.5 text-xs text-[var(--color-primary)] hover:border-[var(--color-primary)] disabled:opacity-40"
+                        size="sm"
+                        variant="secondary"
+                        className="shrink-0 text-[var(--color-primary)]"
                       >
                         Восстановить
-                      </button>
+                      </AButton>
                       {!it.is_dir && (
-                        <button
+                        <AButton
                           type="button"
                           disabled={trashBusyId !== null}
                           title="Скачать из корзины (с подарком — файл будет назван именем подарка)"
                           onClick={() => window.open(trashDownloadUrl(it), "_blank", "noopener,noreferrer")}
-                          className="shrink-0 rounded-lg border border-[var(--color-border)] px-2.5 py-1.5 text-xs text-[var(--color-body)] hover:border-[var(--color-primary)] disabled:opacity-40"
+                          size="sm"
+                          variant="secondary"
+                          className="shrink-0"
                         >
                           ⬇
-                        </button>
+                        </AButton>
                       )}
-                      <button
+                      <AButton
                         type="button"
                         disabled={trashBusyId !== null}
                         onClick={() => void purgeTrashItem(it)}
-                        className="shrink-0 rounded-lg border border-red-200 px-2.5 py-1.5 text-xs text-red-600 hover:bg-red-50 disabled:opacity-40"
+                        size="sm"
+                        variant="danger"
+                        className="shrink-0"
                       >
                         Стереть
-                      </button>
+                      </AButton>
                     </li>
                   ))}
                 </ul>
               )}
             </div>
             <div className="mt-4 flex justify-end">
-              <button
+              <AButton
                 type="button"
                 onClick={() => setTrashOpen(false)}
-                className="rounded-lg px-4 py-2 text-sm text-[var(--color-body)] hover:bg-[var(--color-bg-soft)]"
+                variant="ghost"
+                className="text-[var(--color-body)]"
               >
                 Закрыть
-              </button>
+              </AButton>
             </div>
           </div>
         </div>
@@ -1770,23 +1804,24 @@ export function FilesManager() {
                   : "Выбрать все"}
               </button>
               <div className="flex gap-2">
-                <button
+                <AButton
                   type="button"
                   onClick={() => setUnusedOpen(false)}
-                  className="rounded-lg px-4 py-2 text-sm text-[var(--color-body)] hover:bg-[var(--color-bg-soft)]"
+                  variant="ghost"
+                  className="text-[var(--color-body)]"
                 >
                   Закрыть
-                </button>
-                <button
+                </AButton>
+                <AButton
                   type="button"
                   disabled={unusedSelected.size === 0 || unusedBusy}
                   onClick={() => void purgeUnused()}
-                  className="rounded-[var(--radius-btn)] bg-red-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-red-700 disabled:opacity-50"
+                  variant="danger"
                 >
                   {unusedBusy
                     ? "Удаляем…"
                     : `Удалить выбранные (${unusedSelected.size})`}
-                </button>
+                </AButton>
               </div>
             </div>
           </div>
@@ -1814,28 +1849,29 @@ export function FilesManager() {
             <p className="mb-4 text-xs text-[var(--color-muted)]">
               В «{folder?.title ?? path}»
             </p>
-            <input
+            <AInput
               autoFocus
               value={mkdirName}
               onChange={(e) => setMkdirName(e.target.value)}
               placeholder="Например: Наборы 2027"
-              className="mb-4 w-full rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm outline-none focus:border-[var(--color-primary)]"
+              className="mb-4 w-full"
             />
             <div className="flex justify-end gap-2">
-              <button
+              <AButton
                 type="button"
                 onClick={() => setMkdirOpen(false)}
-                className="rounded-lg px-4 py-2 text-sm text-[var(--color-body)] hover:bg-[var(--color-bg-soft)]"
+                variant="ghost"
+                className="text-[var(--color-body)]"
               >
                 Отмена
-              </button>
-              <button
+              </AButton>
+              <AButton
                 type="submit"
                 disabled={mkdirBusy || !mkdirName.trim()}
-                className="rounded-[var(--radius-btn)] bg-[var(--color-primary)] px-4 py-2 text-sm font-medium text-white transition hover:bg-[var(--color-primary-hover)] disabled:opacity-50"
+                variant="primary"
               >
                 {mkdirBusy ? "Создаём…" : "Создать"}
-              </button>
+              </AButton>
             </div>
           </form>
         </div>
@@ -1863,27 +1899,28 @@ export function FilesManager() {
             <p className="mb-4 text-xs text-[var(--color-muted)]">
               {renameFor.type === "dir" ? "Папку" : "Файл"} «{renameFor.name}»
             </p>
-            <input
+            <AInput
               autoFocus
               value={renameName}
               onChange={(e) => setRenameName(e.target.value)}
-              className="mb-4 w-full rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm outline-none focus:border-[var(--color-primary)]"
+              className="mb-4 w-full"
             />
             <div className="flex justify-end gap-2">
-              <button
+              <AButton
                 type="button"
                 onClick={() => setRenameFor(null)}
-                className="rounded-lg px-4 py-2 text-sm text-[var(--color-body)] hover:bg-[var(--color-bg-soft)]"
+                variant="ghost"
+                className="text-[var(--color-body)]"
               >
                 Отмена
-              </button>
-              <button
+              </AButton>
+              <AButton
                 type="submit"
                 disabled={renameBusy || !renameName.trim()}
-                className="rounded-[var(--radius-btn)] bg-[var(--color-primary)] px-4 py-2 text-sm font-medium text-white transition hover:bg-[var(--color-primary-hover)] disabled:opacity-50"
+                variant="primary"
               >
                 {renameBusy ? "Сохраняем…" : "Переименовать"}
-              </button>
+              </AButton>
             </div>
           </form>
         </div>
@@ -1914,11 +1951,10 @@ export function FilesManager() {
               <span className="block text-xs text-[var(--color-muted)]">Действие необратимо.</span>
             </p>
             <label className="mb-4 flex cursor-pointer items-start gap-2.5 rounded-lg bg-[var(--color-bg-soft)] px-3 py-2.5 select-none">
-              <input
-                type="checkbox"
+              <ACheckbox
                 checked={deleteDontAsk}
                 onChange={(e) => setDeleteDontAsk(e.target.checked)}
-                className="mt-0.5 size-4 shrink-0 accent-[var(--color-primary)]"
+                className="mt-0.5 shrink-0 accent-[var(--color-primary)]"
               />
               <span className="text-sm text-[var(--color-body)]">
                 Не показывать больше
@@ -1929,20 +1965,21 @@ export function FilesManager() {
               </span>
             </label>
             <div className="flex justify-end gap-2">
-              <button
+              <AButton
                 type="button"
                 onClick={() => setDeleteFor(null)}
-                className="rounded-lg px-4 py-2 text-sm text-[var(--color-body)] hover:bg-[var(--color-bg-soft)]"
+                variant="ghost"
+                className="text-[var(--color-body)]"
               >
                 Отмена
-              </button>
-              <button
+              </AButton>
+              <AButton
                 type="submit"
                 disabled={deleteBusy}
-                className="rounded-[var(--radius-btn)] bg-red-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-red-700 disabled:opacity-50"
+                variant="danger"
               >
                 {deleteBusy ? "Удаляем…" : "Удалить"}
-              </button>
+              </AButton>
             </div>
           </form>
         </div>
@@ -2038,7 +2075,7 @@ export function FilesManager() {
                     >
                       {propsInfo.publicUrl}
                     </span>
-                    <button
+                    <AButton
                       type="button"
                       onClick={() => {
                         const url = propsInfo.publicUrl ?? "";
@@ -2049,10 +2086,12 @@ export function FilesManager() {
                           }),
                         );
                       }}
-                      className="shrink-0 rounded-md border border-[var(--color-border)] px-2 py-0.5 text-xs font-medium text-[var(--color-body)] hover:border-[var(--color-primary)] hover:text-[var(--color-primary)]"
+                      size="sm"
+                      variant="secondary"
+                      className="shrink-0"
                     >
                       Копировать
-                    </button>
+                    </AButton>
                   </dd>
                 </div>
               )}
@@ -2067,37 +2106,39 @@ export function FilesManager() {
             </dl>
             <div className="flex justify-end gap-2">
               {propsInfo.entry.type === "dir" ? (
-                <button
+                <AButton
                   type="button"
                   onClick={() => {
                     const en = propsInfo.entry;
                     setPropsInfo(null);
                     open(en.key ?? joinPath(path, en.name));
                   }}
-                  className="rounded-lg px-4 py-2 text-sm text-[var(--color-body)] hover:bg-[var(--color-bg-soft)]"
+                  variant="ghost"
+                  className="text-[var(--color-body)]"
                 >
                   Открыть
-                </button>
+                </AButton>
               ) : (
-                <button
+                <AButton
                   type="button"
                   onClick={() => {
                     const en = propsInfo.entry;
                     setPropsInfo(null);
                     downloadFile(en);
                   }}
-                  className="rounded-lg px-4 py-2 text-sm text-[var(--color-body)] hover:bg-[var(--color-bg-soft)]"
+                  variant="ghost"
+                  className="text-[var(--color-body)]"
                 >
                   Скачать
-                </button>
+                </AButton>
               )}
-              <button
+              <AButton
                 type="button"
                 onClick={() => setPropsInfo(null)}
-                className="rounded-[var(--radius-btn)] bg-[var(--color-primary)] px-4 py-2 text-sm font-medium text-white transition hover:bg-[var(--color-primary-hover)]"
+                variant="primary"
               >
                 Закрыть
-              </button>
+              </AButton>
             </div>
           </div>
         </div>
@@ -2211,18 +2252,19 @@ function ToolButton({
   children: React.ReactNode;
 }) {
   return (
-    <button
+    <AButton
       type="button"
       title={label}
       aria-label={label}
       onClick={onClick}
       disabled={disabled}
-      className="rounded-md border border-[var(--color-border)] bg-[var(--color-card)] p-1.5 text-[var(--color-body)] transition hover:border-[var(--color-primary)] hover:text-[var(--color-primary)] disabled:cursor-default disabled:opacity-35 disabled:hover:border-[var(--color-border)] disabled:hover:text-[var(--color-body)]"
+      size="sm"
+      variant="secondary"
     >
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
         {children}
       </svg>
-    </button>
+    </AButton>
   );
 }
 
@@ -2239,26 +2281,24 @@ function ViewToggle({
   onChange: (v: "details" | "tiles") => void;
 }) {
   const cls = (active: boolean) =>
-    `rounded-md border p-1.5 ${
-      active
-        ? "border-[var(--color-primary)] text-[var(--color-primary)] bg-[var(--color-bg-soft)]"
-        : "border-[var(--color-border)] text-[var(--color-body)] hover:border-[var(--color-primary)]"
-    }`;
+    active
+      ? "border-[var(--color-primary)] text-[var(--color-primary)] bg-[var(--color-bg-soft)]"
+      : "text-[var(--color-body)] hover:border-[var(--color-primary)]";
   return (
     <div className="flex items-center gap-1">
-      <button type="button" title="Подробности" aria-label="Вид: список" onClick={() => onChange("details")} className={cls(view === "details")}>
+      <AButton type="button" title="Подробности" aria-label="Вид: список" onClick={() => onChange("details")} size="sm" variant="secondary" className={cls(view === "details")}>
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
           <path d="M4 6h16M4 12h16M4 18h16" />
         </svg>
-      </button>
-      <button type="button" title="Значки" aria-label="Вид: значки" onClick={() => onChange("tiles")} className={cls(view === "tiles")}>
+      </AButton>
+      <AButton type="button" title="Значки" aria-label="Вид: значки" onClick={() => onChange("tiles")} size="sm" variant="secondary" className={cls(view === "tiles")}>
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
           <rect x="4" y="4" width="7" height="7" rx="1" />
           <rect x="13" y="4" width="7" height="7" rx="1" />
           <rect x="4" y="13" width="7" height="7" rx="1" />
           <rect x="13" y="13" width="7" height="7" rx="1" />
         </svg>
-      </button>
+      </AButton>
     </div>
   );
 }

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useFormDraft } from "./useFormDraft";
 import { useDirtyGuard } from "./useDirtyGuard";
+import { AButton, AInput, ASelect } from "./glass-kit";
 
 export interface UserFormValues {
   id?: number;
@@ -108,8 +109,6 @@ export function UserForm({ mode, initial }: Props) {
     }
   }
 
-  const input =
-    "w-full rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm focus:border-[var(--color-primary)] focus:outline-none";
   const label = "mb-1 block text-sm font-medium text-[var(--color-heading)]";
 
   return (
@@ -120,62 +119,63 @@ export function UserForm({ mode, initial }: Props) {
       {draftRestored && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-800">
           <span>Восстановлен несохранённый черновик формы.</span>
-          <button
+          <AButton
             type="button"
+            variant="ghost"
+            size="sm"
             onClick={() => {
               draft.clear();
               setDraftRestored(false);
             }}
-            className="underline underline-offset-2 hover:no-underline"
           >
             Сбросить черновик
-          </button>
+          </AButton>
         </div>
       )}
       <div>
         <label className={label}>Email *</label>
-        <input
+        <AInput
           type="email"
           required
           value={form.email}
           onChange={(e) => set("email", e.target.value)}
-          className={input}
+          className="w-full"
         />
       </div>
 
       <div>
         <label className={label}>Имя</label>
-        <input
+        <AInput
           value={form.name}
           onChange={(e) => set("name", e.target.value)}
-          className={input}
+          className="w-full"
         />
       </div>
 
       <div>
         <label className={label}>Роль *</label>
-        <select
+        <ASelect
           value={form.role}
           onChange={(e) => set("role", e.target.value as UserFormValues["role"])}
-          className={input}
+          className="w-full"
         >
           {ROLES.map((r) => (
             <option key={r.value} value={r.value}>{r.label}</option>
           ))}
-        </select>
+        </ASelect>
       </div>
 
       <div>
         <label className={label}>
           Пароль {mode === "create" ? "*" : "(оставь пустым, чтобы не менять)"}
         </label>
-        <input
+        <AInput
           type="password"
           required={mode === "create"}
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           placeholder={mode === "create" ? "минимум 6 символов" : "новый пароль"}
-          className={input}
+          className="w-full"
           autoComplete="new-password"
         />
       </div>
@@ -187,13 +187,9 @@ export function UserForm({ mode, initial }: Props) {
       )}
 
       <div className="flex items-center gap-3">
-        <button
-          type="submit"
-          disabled={saving}
-          className="rounded-[var(--radius-btn)] bg-[var(--color-primary)] px-6 py-2 text-sm font-medium text-white hover:bg-[var(--color-primary-hover)] disabled:opacity-60"
-        >
+        <AButton type="submit" variant="primary" size="md" disabled={saving}>
           {saving ? "Сохраняем…" : mode === "create" ? "Создать" : "Сохранить"}
-        </button>
+        </AButton>
         {saved && <span className="text-sm text-green-700">✓ Сохранено</span>}
       </div>
     </form>

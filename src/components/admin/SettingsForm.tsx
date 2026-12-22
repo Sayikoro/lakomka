@@ -14,7 +14,8 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { AdminSettings } from "@/app/admin/settings/page";
 import { useDirtyGuard } from "./useDirtyGuard";
-import { inputCls, labelCls } from "./settings-shared";
+import { labelCls } from "./settings-shared";
+import { AButton, AInput, ASelect, ATextarea } from "./glass-kit";
 
 interface Props {
   initial: AdminSettings;
@@ -158,11 +159,10 @@ export function SettingsForm({ initial, onSaved }: Props) {
 
         <div>
           <label className={labelCls}>Email администратора</label>
-          <input
+          <AInput
             type="email"
             value={form.admin_email}
             onChange={(e) => setField("admin_email", e.target.value)}
-            className={inputCls}
             placeholder="admin@lakomka.ru"
           />
           <p className="mt-1 text-xs text-[var(--color-muted)]">
@@ -173,31 +173,28 @@ export function SettingsForm({ initial, onSaved }: Props) {
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <label className={labelCls}>From email</label>
-            <input
+            <AInput
               type="email"
               value={form.from_email}
               onChange={(e) => setField("from_email", e.target.value)}
-              className={inputCls}
             />
           </div>
           <div>
             <label className={labelCls}>From name</label>
-            <input
+            <AInput
               type="text"
               value={form.from_name}
               onChange={(e) => setField("from_name", e.target.value)}
-              className={inputCls}
             />
           </div>
         </div>
 
         <div>
           <label className={labelCls}>URL сайта</label>
-          <input
+          <AInput
             type="url"
             value={form.site_url}
             onChange={(e) => setField("site_url", e.target.value)}
-            className={inputCls}
             placeholder="https://lakomkakhv.ru"
           />
         </div>
@@ -210,14 +207,13 @@ export function SettingsForm({ initial, onSaved }: Props) {
 
         <div>
           <label className={labelCls}>Драйвер</label>
-          <select
+          <ASelect
             value={form.mail_driver}
             onChange={(e) => setField("mail_driver", e.target.value)}
-            className={inputCls}
           >
             <option value="log">log (письма в файл, для разработки)</option>
             <option value="smtp">smtp (реальная отправка)</option>
-          </select>
+          </ASelect>
         </div>
 
         {form.mail_driver === "smtp" && (
@@ -225,21 +221,19 @@ export function SettingsForm({ initial, onSaved }: Props) {
             <div className="grid gap-4 sm:grid-cols-[1fr_120px]">
               <div>
                 <label className={labelCls}>Хост</label>
-                <input
+                <AInput
                   type="text"
                   value={form.smtp_host}
                   onChange={(e) => setField("smtp_host", e.target.value)}
-                  className={inputCls}
                   placeholder="smtp.yandex.ru"
                 />
               </div>
               <div>
                 <label className={labelCls}>Порт</label>
-                <input
+                <AInput
                   type="text"
                   value={form.smtp_port}
                   onChange={(e) => setField("smtp_port", e.target.value)}
-                  className={inputCls}
                   placeholder="465"
                 />
               </div>
@@ -247,24 +241,22 @@ export function SettingsForm({ initial, onSaved }: Props) {
 
             <div>
               <label className={labelCls}>Шифрование</label>
-              <select
+              <ASelect
                 value={form.smtp_secure}
                 onChange={(e) => setField("smtp_secure", e.target.value)}
-                className={inputCls}
               >
                 <option value="">Без шифрования</option>
                 <option value="tls">TLS (порт 587)</option>
                 <option value="ssl">SSL (порт 465)</option>
-              </select>
+              </ASelect>
             </div>
 
             <div>
               <label className={labelCls}>Логин</label>
-              <input
+              <AInput
                 type="text"
                 value={form.smtp_user}
                 onChange={(e) => setField("smtp_user", e.target.value)}
-                className={inputCls}
                 placeholder="noreply@lakomka.ru"
               />
             </div>
@@ -273,11 +265,10 @@ export function SettingsForm({ initial, onSaved }: Props) {
               <label className={labelCls}>
                 Пароль {form.smtp_pass_set && <span className="text-xs font-normal text-[var(--color-muted)]">(уже установлен, оставь пустым чтобы не менять)</span>}
               </label>
-              <input
+              <AInput
                 type="password"
                 value={form.smtp_pass}
                 onChange={(e) => setField("smtp_pass", e.target.value)}
-                className={inputCls}
                 placeholder={form.smtp_pass_set ? "••••••••" : "пароль приложения"}
                 autoComplete="new-password"
               />
@@ -295,11 +286,10 @@ export function SettingsForm({ initial, onSaved }: Props) {
 
         <div>
           <label className={labelCls}>Яндекс.Метрика — номер счётчика</label>
-          <input
+          <AInput
             type="text"
             value={form.ym_id}
             onChange={(e) => setField("ym_id", e.target.value)}
-            className={inputCls}
             placeholder="12345678"
             data-testid="ym-id-input"
           />
@@ -311,11 +301,11 @@ export function SettingsForm({ initial, onSaved }: Props) {
 
         <div>
           <label className={labelCls}>Яндекс.Метрика — встраиваемый блок (заменяет номер счётчика)</label>
-          <textarea
+          <ATextarea
             rows={6}
             value={form.metrika_code}
             onChange={(e) => setField("metrika_code", e.target.value)}
-            className={`${inputCls} font-mono text-xs`}
+            className="font-mono text-xs"
             placeholder="<!-- Yandex.Metrika counter --> … <!-- /Yandex.Metrika counter -->"
             data-testid="metrika-code-input"
           />
@@ -328,11 +318,11 @@ export function SettingsForm({ initial, onSaved }: Props) {
         {/* Task 163 (п.39): виджет Метрики в админ-аналитике */}
         <div>
           <label className={labelCls}>Метрика в админке — ссылка «встроить виджет»</label>
-          <input
+          <AInput
             type="text"
             value={form.metrica_embed_url}
             onChange={(e) => setField("metrica_embed_url", e.target.value)}
-            className={`${inputCls} font-mono text-xs`}
+            inputClassName="font-mono text-xs"
             placeholder="https://metrica.yandex.ru/dashboard?id=…&embed=true"
             data-testid="metrica-embed-input"
           />
@@ -352,11 +342,10 @@ export function SettingsForm({ initial, onSaved }: Props) {
               <span className="text-xs font-normal text-[var(--color-muted)]">(уже установлен, оставь пустым чтобы не менять)</span>
             )}
           </label>
-          <input
+          <AInput
             type="password"
             value={form.tg_bot_token}
             onChange={(e) => setField("tg_bot_token", e.target.value)}
-            className={inputCls}
             placeholder={form.tg_bot_token_set ? "••••••••" : "123456789:AAEl…"}
             autoComplete="new-password"
             data-testid="tg-token-input"
@@ -368,11 +357,10 @@ export function SettingsForm({ initial, onSaved }: Props) {
 
         <div>
           <label className={labelCls}>Telegram — chat_id</label>
-          <input
+          <AInput
             type="text"
             value={form.tg_chat_id}
             onChange={(e) => setField("tg_chat_id", e.target.value)}
-            className={inputCls}
             placeholder="123456789 или @имя_канала"
             data-testid="tg-chat-id-input"
           />
@@ -383,15 +371,16 @@ export function SettingsForm({ initial, onSaved }: Props) {
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          <button
+          <AButton
             type="button"
             onClick={sendTestTelegram}
             disabled={tgTesting}
-            className="rounded-[var(--radius-btn)] border-2 border-[var(--color-primary)] px-4 py-1.5 text-sm font-medium text-[var(--color-primary)] transition hover:bg-[var(--color-primary)] hover:text-white disabled:opacity-60"
+            variant="secondary"
+            size="sm"
             data-testid="tg-test-btn"
           >
             {tgTesting ? "Отправляем…" : "Отправить тест в Telegram"}
-          </button>
+          </AButton>
           {tgStatus && (
             <span className="text-sm text-[var(--color-body)]">{tgStatus}</span>
           )}
@@ -405,6 +394,8 @@ export function SettingsForm({ initial, onSaved }: Props) {
 
         {/* Task 121: дубли заказов админу на email (письмо шлётся на «Email администратора» выше) */}
         <label className="flex cursor-pointer items-start gap-3 text-sm" data-testid="notify-admin-label">
+          {/* Task 177: нативный — ACheckbox не пробрасывает data-testid,
+              а e2e (task175/task121) кликают по notify-admin-toggle */}
           <input
             type="checkbox"
             checked={form.notify_admin_email === "1"}
@@ -431,14 +422,15 @@ export function SettingsForm({ initial, onSaved }: Props) {
         )}
 
         <div className="flex items-center gap-3">
-          <button
+          <AButton
             type="submit"
             disabled={saving}
-            className="rounded-[var(--radius-btn)] bg-[var(--color-primary)] px-6 py-2 text-sm font-medium text-white transition hover:bg-[var(--color-primary-hover)] disabled:opacity-60"
+            variant="primary"
+            size="md"
             data-testid="save-main"
           >
             {saving ? "Сохраняем…" : "Сохранить"}
-          </button>
+          </AButton>
           {savedAt && (
             <span className="text-sm text-green-700">✓ Сохранено в {savedAt}</span>
           )}
@@ -453,21 +445,23 @@ export function SettingsForm({ initial, onSaved }: Props) {
           <p className="mb-3 text-sm text-[var(--color-muted)]">
             Отправит тестовое письмо с текущими настройками.
           </p>
-          <input
+          <AInput
             type="email"
             value={testEmail}
             onChange={(e) => setTestEmail(e.target.value)}
-            className={`${inputCls} mb-3`}
+            className="mb-3"
             placeholder="куда@отправить.ru"
           />
-          <button
+          <AButton
             type="button"
             onClick={sendTest}
             disabled={testing}
-            className="w-full rounded-[var(--radius-btn)] border-2 border-[var(--color-primary)] px-4 py-2 text-sm font-medium text-[var(--color-primary)] transition hover:bg-[var(--color-primary)] hover:text-white disabled:opacity-60"
+            variant="secondary"
+            size="md"
+            className="w-full"
           >
             {testing ? "Отправляем…" : "Отправить тест"}
-          </button>
+          </AButton>
           {testStatus && (
             <p className="mt-3 text-sm text-[var(--color-body)]">{testStatus}</p>
           )}

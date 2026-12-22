@@ -9,6 +9,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { MediaGallery } from "@/components/admin/MediaGallery";
 import { useConfirm } from "@/components/admin/Feedback";
+import { AButton, AInput, ACheckbox } from "./glass-kit";
 
 interface Banner {
   id: number;
@@ -157,11 +158,7 @@ export function BannersManager() {
     }
   }
 
-  const input =
-    "w-full rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm focus:border-[var(--color-primary)] focus:outline-none";
   const label = "mb-1 block text-sm font-medium text-[var(--color-heading)]";
-  const btn =
-    "rounded-lg border border-[var(--color-border)] px-3 py-1.5 text-xs font-medium transition hover:border-[var(--color-primary)] hover:text-[var(--color-primary)]";
 
   return (
     <div className="space-y-6" data-testid="banners-page">
@@ -170,13 +167,13 @@ export function BannersManager() {
           Баннеры показываются на главной между плитками «Скидка/Доставка/Оплата»
           и счётчиком «До Нового года». Активные «сейчас» — по датам периода.
         </p>
-        <button
+        <AButton
           type="button"
           onClick={() => setEditing({ active: 1, place: "home_top", sort_order: 0 })}
-          className="rounded-[var(--radius-btn)] bg-[var(--color-primary)] px-5 py-2 text-sm font-medium text-white hover:bg-[var(--color-primary-hover)]"
+          variant="primary"
         >
           + Новый баннер
-        </button>
+        </AButton>
       </div>
 
       {error && (
@@ -219,66 +216,65 @@ export function BannersManager() {
                     if (f) void uploadImage(f);
                   }}
                 />
-                <button type="button" onClick={() => imgInputRef.current?.click()} disabled={uploading} className={btn}>
+                <AButton type="button" onClick={() => imgInputRef.current?.click()} disabled={uploading} size="sm" variant="secondary">
                   {uploading ? "Загрузка…" : "Загрузить"}
-                </button>
-                <button type="button" onClick={() => setGalleryOpen(true)} className={btn}>
+                </AButton>
+                <AButton type="button" onClick={() => setGalleryOpen(true)} size="sm" variant="secondary">
                   Из галереи
-                </button>
+                </AButton>
               </div>
             </div>
             <div>
               <label className={label}>Ссылка (куда ведёт клик)</label>
-              <input
+              <AInput
                 value={editing.link_url ?? ""}
                 onChange={(e) => setEditing({ ...editing, link_url: e.target.value })}
                 placeholder="/catalog или https://…"
-                className={input}
+                className="w-full"
               />
               <p className="mt-1 text-xs text-[var(--color-muted)]">Пусто — баннер без ссылки.</p>
             </div>
             <div>
               <label className={label}>Подпись (alt)</label>
-              <input
+              <AInput
                 value={editing.title ?? ""}
                 onChange={(e) => setEditing({ ...editing, title: e.target.value })}
                 placeholder="Например: Скидка 15% на наборы до 31 декабря"
-                className={input}
+                className="w-full"
               />
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className={label}>Показывать с</label>
-                <input
+                <AInput
                   type="date"
                   value={editing.starts_at ?? ""}
                   onChange={(e) => setEditing({ ...editing, starts_at: e.target.value })}
-                  className={input}
+                  className="w-full"
                 />
               </div>
               <div>
                 <label className={label}>до (включительно)</label>
-                <input
+                <AInput
                   type="date"
                   value={editing.ends_at ?? ""}
                   onChange={(e) => setEditing({ ...editing, ends_at: e.target.value })}
-                  className={input}
+                  className="w-full"
                 />
               </div>
             </div>
             <div className="flex items-end gap-4">
               <div>
                 <label className={label}>Порядок</label>
-                <input
+                <AInput
                   type="number"
                   value={editing.sort_order ?? 0}
                   onChange={(e) => setEditing({ ...editing, sort_order: Number(e.target.value) })}
-                  className="w-24 rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm"
+                  className="w-24"
                 />
               </div>
               <label className="flex items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
+                <ACheckbox
                   checked={(editing.active ?? 1) === 1}
                   onChange={(e) => setEditing({ ...editing, active: e.target.checked ? 1 : 0 })}
                   className="accent-[var(--color-primary)]"
@@ -288,17 +284,17 @@ export function BannersManager() {
             </div>
           </div>
           <div className="mt-5 flex gap-3">
-            <button
+            <AButton
               type="button"
               onClick={() => void save()}
               disabled={saving}
-              className="rounded-[var(--radius-btn)] bg-[var(--color-primary)] px-6 py-2 text-sm font-medium text-white hover:bg-[var(--color-primary-hover)] disabled:opacity-60"
+              variant="primary"
             >
               {saving ? "Сохраняем…" : "Сохранить"}
-            </button>
-            <button type="button" onClick={() => setEditing(null)} className="rounded-[var(--radius-btn)] border border-[var(--color-border)] px-6 py-2 text-sm">
+            </AButton>
+            <AButton type="button" onClick={() => setEditing(null)} variant="secondary">
               Отмена
-            </button>
+            </AButton>
           </div>
         </div>
       )}
@@ -354,12 +350,12 @@ export function BannersManager() {
                     )}
                   </td>
                   <td className="p-2.5 text-right whitespace-nowrap">
-                    <button type="button" onClick={() => setEditing(b)} className={`${btn} mr-2`}>
+                    <AButton type="button" onClick={() => setEditing(b)} size="sm" variant="secondary" className="mr-2">
                       правка
-                    </button>
-                    <button type="button" onClick={() => void toggleActive(b)} className={`${btn} mr-2`}>
+                    </AButton>
+                    <AButton type="button" onClick={() => void toggleActive(b)} size="sm" variant="secondary" className="mr-2">
                       {b.active === 1 ? "выключить" : "включить"}
-                    </button>
+                    </AButton>
                     <button type="button" onClick={() => void remove(b)} className="text-xs text-[var(--color-muted)] hover:text-red-600">
                       удалить
                     </button>

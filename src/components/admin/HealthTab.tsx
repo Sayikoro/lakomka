@@ -9,6 +9,7 @@
  * Отсюда же — ручной бэкап кнопкой (старый /admin/db-backup). */
 
 import { useCallback, useEffect, useState } from "react";
+import { AButton, AInput } from "./glass-kit";
 
 interface HealthData {
   time: string;
@@ -212,9 +213,9 @@ export function HealthTab() {
     return (
       <div className="rounded-[var(--radius-card)] border border-red-200 bg-red-50 p-6 text-sm text-red-700">
         Не удалось получить данные: {error}
-        <button type="button" onClick={() => void load()} className="ml-3 underline">
+        <AButton type="button" variant="ghost" size="sm" className="ml-3" onClick={() => void load()}>
           повторить
-        </button>
+        </AButton>
       </div>
     );
   }
@@ -237,13 +238,14 @@ export function HealthTab() {
           Состояние сайта на момент запроса. Обновляется по кнопке — показатели
           считаются заново при каждом открытии вкладки.
         </p>
-        <button
+        <AButton
           type="button"
+          variant="secondary"
+          size="sm"
           onClick={() => void load()}
-          className="rounded-lg border border-[var(--color-border)] px-3 py-1.5 text-sm hover:border-[var(--color-primary)] hover:text-[var(--color-primary)]"
         >
           Обновить
-        </button>
+        </AButton>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -305,33 +307,37 @@ export function HealthTab() {
             <label className="text-xs" htmlFor="health-interval">
               Авто-бэкап раз в
             </label>
-            <input
+            <AInput
               id="health-interval"
               type="number"
               min={0}
               max={30}
               value={interval}
               onChange={(e) => setIntervalDays(e.target.value)}
-              className="w-16 rounded border border-[var(--color-border)] px-2 py-1 text-sm"
+              compact
+              className="w-16"
             />
             <span className="text-xs">сут. (0 — выкл.)</span>
-            <button
+            <AButton
               type="button"
+              variant="secondary"
+              size="sm"
               onClick={() => void saveInterval()}
               disabled={savingInterval}
-              className="rounded border border-[var(--color-border)] px-2 py-1 text-xs hover:border-[var(--color-primary)] disabled:opacity-50"
             >
               Сохранить
-            </button>
+            </AButton>
           </div>
-          <button
+          <AButton
             type="button"
+            variant="primary"
+            size="sm"
+            className="mt-2"
             onClick={() => void downloadBackup()}
             disabled={busyBackup}
-            className="mt-2 rounded-lg border border-[var(--color-primary)] px-3 py-1.5 text-xs font-medium text-[var(--color-primary)] hover:bg-[var(--color-primary)] hover:text-white disabled:opacity-50"
           >
             {busyBackup ? "Готовим…" : "⬇ Скачать бэкап сейчас"}
-          </button>
+          </AButton>
           {intervalNote && (
             <p className="mt-1 text-xs text-[var(--color-muted)]">{intervalNote}</p>
           )}

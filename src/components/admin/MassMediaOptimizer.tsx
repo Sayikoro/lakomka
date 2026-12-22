@@ -15,6 +15,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useConfirm, useToast } from "@/components/admin/Feedback";
+import { AButton, ACheckbox } from "@/components/admin/glass-kit";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "/api";
 
@@ -365,22 +366,20 @@ export function MassMediaOptimizer() {
     <>
       <div className="mb-4 flex flex-wrap items-center gap-2 rounded-[var(--radius-card)] border border-[var(--color-border)] bg-[var(--color-card)] p-3">
         <span className="mr-1 text-sm font-medium text-[var(--color-heading)]">Массовая оптимизация:</span>
-        <button type="button" onClick={() => open("video")}
-          className="rounded-[var(--radius-btn)] border-2 border-[var(--color-primary)] px-4 py-1.5 text-sm font-medium text-[var(--color-primary)] transition hover:bg-[var(--color-primary)] hover:text-white">
+        <AButton type="button" onClick={() => open("video")} variant="secondary" size="sm">
           🎬 Видео
-        </button>
-        <button type="button" onClick={() => open("image")}
-          className="rounded-[var(--radius-btn)] border-2 border-[var(--color-primary)] px-4 py-1.5 text-sm font-medium text-[var(--color-primary)] transition hover:bg-[var(--color-primary)] hover:text-white">
+        </AButton>
+        <AButton type="button" onClick={() => open("image")} variant="secondary" size="sm">
           🖼 Картинки → WebP
-        </button>
+        </AButton>
         <span className="text-xs text-[var(--color-muted)]">
           файлы обрабатываются друг за другом, в конце — отчёт «до/после»
         </span>
-        <button type="button" onClick={runFix} disabled={fixing}
+        <AButton type="button" onClick={runFix} disabled={fixing}
           title="Битые ссылки на картинки: база смотрит на файл, которого нет на диске (после оптимизации/переноса). Сервер перенаправит ссылки на существующие файлы в тех же папках"
-          className="ml-auto rounded-[var(--radius-btn)] border-2 border-amber-400 px-4 py-1.5 text-sm font-medium text-amber-700 transition hover:bg-amber-400 hover:text-white disabled:opacity-50">
+          variant="secondary" size="sm" className="ml-auto border-amber-400 text-amber-700">
           {fixing ? "Проверяем…" : "🔗 Починить ссылки на картинки"}
-        </button>
+        </AButton>
       </div>
 
       {/* Отчёт починки ссылок (Task 116) */}
@@ -424,10 +423,10 @@ export function MassMediaOptimizer() {
               </ul>
             </>
           )}
-          <button type="button" onClick={() => setFixReport(null)}
-            className="mt-2 rounded-[var(--radius-btn)] border border-[var(--color-border)] bg-[var(--color-card)] px-3 py-1 text-xs hover:bg-[var(--color-bg-soft)]">
+          <AButton type="button" onClick={() => setFixReport(null)}
+            variant="secondary" size="sm" className="mt-2">
             Скрыть
-          </button>
+          </AButton>
         </div>
       )}
 
@@ -440,8 +439,9 @@ export function MassMediaOptimizer() {
               <h2 className="text-xl font-semibold text-[var(--color-heading)]">
                 {kind === "video" ? "Массовая оптимизация видео" : "Картинки → WebP"}
               </h2>
-              <button onClick={close} disabled={running} aria-label="Закрыть"
-                className="-mt-1 text-2xl leading-none text-gray-400 hover:text-gray-700 disabled:opacity-40">×</button>
+              <AButton onClick={close} disabled={running} aria-label="Закрыть"
+                variant="ghost" size="sm"
+                className="-mt-1 text-2xl leading-none text-gray-400 hover:text-gray-700">×</AButton>
             </div>
 
             <div className="min-h-0 flex-1 overflow-y-auto pr-1 text-sm">
@@ -454,19 +454,19 @@ export function MassMediaOptimizer() {
                 <>
                   {kind === "video" && entries.some((e) => (e.url.split(".").pop()?.toLowerCase() ?? "") === "mp4") && (
                     <label className="mb-3 flex items-center gap-2 text-xs text-[var(--color-body)]">
-                      <input type="checkbox" checked={includeMp4}
+                      <ACheckbox checked={includeMp4}
                         onChange={(e) => setIncludeMp4(e.target.checked)} />
                       включить уже готовые mp4 (перекодировать заново; выигрыш меньше 10 % не считается — файл останется как есть)
                     </label>
                   )}
                   <p className="mb-2 text-xs text-[var(--color-muted)]">
                     Выбрано: <b>{chosen.length}</b> из {entries.length} · общий размер {fmtSize(totalSize)}
-                    <button type="button"
+                    <AButton type="button" variant="ghost" size="sm"
                       className="ml-2 underline decoration-dotted"
-                      onClick={() => setManualSelected(new Set(entries.map((e) => e.url)))}>выбрать всё</button>
-                    <button type="button"
+                      onClick={() => setManualSelected(new Set(entries.map((e) => e.url)))}>выбрать всё</AButton>
+                    <AButton type="button" variant="ghost" size="sm"
                       className="ml-2 underline decoration-dotted"
-                      onClick={() => setManualSelected(new Set())}>снять все</button>
+                      onClick={() => setManualSelected(new Set())}>снять все</AButton>
                   </p>
                   {kind === "image" && (
                     <p className="mb-2 rounded-lg bg-[var(--color-bg-soft)] p-2 text-xs text-[var(--color-body)]">
@@ -484,7 +484,7 @@ export function MassMediaOptimizer() {
                     <ul className="divide-y divide-[var(--color-border)] rounded-[var(--radius-card)] border border-[var(--color-border)]">
                       {entries.map((e) => (
                         <li key={e.url} className="flex items-center gap-3 px-3 py-2">
-                          <input type="checkbox" checked={selected.has(e.url)}
+                          <ACheckbox checked={selected.has(e.url)}
                             onChange={() => toggle(e.url)} className="shrink-0" />
                           {/* Task 122: обложка подарка (или заглушка) */}
                           {e.product?.thumb ? (
@@ -520,11 +520,11 @@ export function MassMediaOptimizer() {
                             <span className="shrink-0 text-xs text-amber-600" title="Файл не привязан ни к одному товару">не подключена к товарам</span>
                           )}
                           {e.used === false && (
-                            <button type="button" onClick={() => void purgeEntry(e)} disabled={purging !== null}
+                            <AButton type="button" onClick={() => void purgeEntry(e)} disabled={purging !== null}
                               title="Убрать файл в корзину (восстановимо 30 дней)"
-                              className="shrink-0 rounded-[var(--radius-btn)] border border-red-200 px-2 py-0.5 text-xs text-red-600 hover:bg-red-50 disabled:opacity-40">
+                              variant="danger" size="sm" className="shrink-0">
                               {purging === e.url ? "…" : "в корзину"}
-                            </button>
+                            </AButton>
                           )}
                           <span className="shrink-0 text-xs text-[var(--color-muted)]">{fmtSize(e.size)}</span>
                         </li>
@@ -532,11 +532,11 @@ export function MassMediaOptimizer() {
                     </ul>
                   )}
                   <div className="mt-4">
-                    <button type="button" disabled={chosen.length === 0}
+                    <AButton type="button" disabled={chosen.length === 0}
                       onClick={run}
-                      className="rounded-[var(--radius-btn)] bg-[var(--color-primary)] px-6 py-2 text-sm font-medium text-white hover:bg-[var(--color-primary-hover)] disabled:opacity-50">
+                      variant="primary" size="md">
                       Оптимизировать {chosen.length > 0 ? `(${chosen.length})` : ""}
-                    </button>
+                    </AButton>
                   </div>
                 </>
               )}
@@ -551,10 +551,10 @@ export function MassMediaOptimizer() {
                       style={{ width: `${progress.total > 0 ? Math.round((progress.done / progress.total) * 100) : 0}%` }} />
                   </div>
                   <div className="mb-3">
-                    <button type="button" onClick={() => { stopFlagRef.current = true; }}
-                      className="rounded-[var(--radius-btn)] border border-red-300 px-4 py-1.5 text-sm text-red-600 hover:bg-red-50">
+                    <AButton type="button" onClick={() => { stopFlagRef.current = true; }}
+                      variant="danger" size="sm">
                       Остановить (уже сделанное сохранится)
-                    </button>
+                    </AButton>
                   </div>
                 </div>
               )}
@@ -600,26 +600,26 @@ export function MassMediaOptimizer() {
                     ))}
                   </ul>
                   <div className="flex flex-wrap gap-2">
-                    <button type="button" onClick={downloadCsv}
-                      className="rounded-[var(--radius-btn)] border-2 border-[var(--color-primary)] px-4 py-1.5 text-sm font-medium text-[var(--color-primary)] hover:bg-[var(--color-primary)] hover:text-white">
+                    <AButton type="button" onClick={downloadCsv}
+                      variant="secondary" size="sm">
                       ⬇ Скачать отчёт (CSV)
-                    </button>
+                    </AButton>
                     {kind === "video" && report.failed.length > 0 && (
-                      <button type="button" onClick={() => void downloadZip()} disabled={zipBusy}
+                      <AButton type="button" onClick={() => void downloadZip()} disabled={zipBusy}
                         title="ZIP в формате импорта: CSV + все медиа товаров с проблемными файлами. Замените битые видео в папке videos/ на исправные (имена сохраните) и загрузите архив через «Импорт товаров»"
-                        className="rounded-[var(--radius-btn)] border-2 border-amber-400 px-4 py-1.5 text-sm font-medium text-amber-700 hover:bg-amber-400 hover:text-white disabled:opacity-50">
+                        variant="secondary" size="sm" className="border-amber-400 text-amber-700">
                         {zipBusy ? "Собираем ZIP…" : "⬇ ZIP для замены файлов (импорт)"}
-                      </button>
+                      </AButton>
                     )}
-                    <button type="button" onClick={() => { setResults(null); setEntries(null); setZipInfo(null); }}
-                      className="rounded-[var(--radius-btn)] border border-[var(--color-border)] px-4 py-1.5 text-sm hover:bg-[var(--color-bg-soft)]">
+                    <AButton type="button" onClick={() => { setResults(null); setEntries(null); setZipInfo(null); }}
+                      variant="secondary" size="sm">
                       Прогнать снова
-                    </button>
+                    </AButton>
                     {kind === "image" && report.failed.length > 0 && (
-                      <button type="button" onClick={runFix} disabled={fixing}
-                        className="rounded-[var(--radius-btn)] border-2 border-amber-400 px-4 py-1.5 text-sm font-medium text-amber-700 hover:bg-amber-400 hover:text-white disabled:opacity-50">
+                      <AButton type="button" onClick={runFix} disabled={fixing}
+                        variant="secondary" size="sm" className="border-amber-400 text-amber-700">
                         🔗 Починить ссылки на картинки
-                      </button>
+                      </AButton>
                     )}
                   </div>
                   {zipInfo && (

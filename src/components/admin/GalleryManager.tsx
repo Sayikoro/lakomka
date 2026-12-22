@@ -20,6 +20,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useConfirm } from "@/components/admin/Feedback";
 import { uploadToStorage } from "@/lib/file-storage";
+import { AButton, AInput } from "./glass-kit";
 
 interface GalleryInfo {
   slug: string;
@@ -38,9 +39,6 @@ interface GalleryItemInfo {
   mtime: number;
   pos: number;
 }
-
-const input =
-  "w-full rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm focus:border-[var(--color-primary)] focus:outline-none";
 
 function humanSize(bytes: number): string {
   if (bytes >= 1024 * 1024) return (bytes / 1024 / 1024).toFixed(1) + " МБ";
@@ -296,14 +294,15 @@ export function GalleryManager() {
       <div className="grid gap-4 lg:grid-cols-[280px_1fr]">
         {/* ── Список галерей ── */}
         <div className="space-y-3">
-          <button
+          <AButton
             type="button"
             data-testid="gallery-create"
             onClick={() => setCreating(true)}
-            className="w-full rounded-[var(--radius-btn)] bg-[var(--color-primary)] px-4 py-2 text-sm font-medium text-white transition hover:opacity-90"
+            variant="primary"
+            className="w-full"
           >
             + Создать галерею
-          </button>
+          </AButton>
 
           {loading ? (
             <p className="text-sm text-[var(--color-muted)]">Загружаем…</p>
@@ -358,23 +357,25 @@ export function GalleryManager() {
             <div className="rounded-[var(--radius-card)] border border-[var(--color-border)] bg-[var(--color-card)] p-4 sm:p-6">
               {/* Заголовок + шорткод + действия */}
               <div className="mb-4 flex flex-wrap items-center gap-2">
-                <input
+                <AInput
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
                   onBlur={() => void saveTitle()}
                   data-testid="gallery-title"
-                  className="min-w-0 flex-1 rounded-lg border border-transparent px-2 py-1 text-lg font-semibold text-[var(--color-heading)] hover:border-[var(--color-border)] focus:border-[var(--color-primary)] focus:outline-none"
+                  className="min-w-0 flex-1"
                   aria-label="Название галереи"
                 />
-                <button
+                <AButton
                   type="button"
                   data-testid="gallery-copy"
                   onClick={copyShortcode}
                   title="Скопировать шорткод"
-                  className="shrink-0 rounded-lg border border-[var(--color-primary)] px-3 py-1.5 font-mono text-sm text-[var(--color-primary)] transition hover:bg-[var(--color-primary)] hover:text-white"
+                  size="sm"
+                  variant="secondary"
+                  className="shrink-0 font-mono text-[var(--color-primary)] hover:bg-[var(--color-primary)] hover:text-white"
                 >
                   {copied ? "Скопировано ✓" : shortcode}
-                </button>
+                </AButton>
               </div>
 
               <div className="mb-4 flex flex-wrap items-center gap-2">
@@ -391,14 +392,14 @@ export function GalleryManager() {
                     data-testid="gallery-upload-input"
                   />
                 </label>
-                <button
+                <AButton
                   type="button"
                   data-testid="gallery-delete"
                   onClick={() => void deleteGallery()}
-                  className="rounded-[var(--radius-btn)] border border-red-200 px-4 py-2 text-sm text-red-600 transition hover:bg-red-50"
+                  variant="danger"
                 >
                   Удалить галерею
-                </button>
+                </AButton>
                 {uploading && (
                   <span className="h-1.5 w-40 overflow-hidden rounded-full bg-[var(--color-border)]">
                     <span
@@ -439,32 +440,36 @@ export function GalleryManager() {
                         </p>
                         <p className="text-[11px] text-[var(--color-muted)]">{humanSize(it.size)}</p>
                         <div className="flex items-center gap-1">
-                          <button
+                          <AButton
                             type="button"
                             onClick={() => void moveItem(it.name, "left")}
                             disabled={i === 0}
-                            className="rounded-md border border-[var(--color-border)] px-2 py-0.5 text-xs disabled:opacity-30"
+                            size="sm"
+                            variant="secondary"
                             aria-label="Раньше"
                           >
                             ←
-                          </button>
-                          <button
+                          </AButton>
+                          <AButton
                             type="button"
                             onClick={() => void moveItem(it.name, "right")}
                             disabled={i === items.length - 1}
-                            className="rounded-md border border-[var(--color-border)] px-2 py-0.5 text-xs disabled:opacity-30"
+                            size="sm"
+                            variant="secondary"
                             aria-label="Позже"
                           >
                             →
-                          </button>
-                          <button
+                          </AButton>
+                          <AButton
                             type="button"
                             onClick={() => void removeItem(it.name)}
-                            className="ml-auto rounded-md border border-red-200 px-2 py-0.5 text-xs text-red-600 hover:bg-red-50"
+                            size="sm"
+                            variant="danger"
+                            className="ml-auto"
                             aria-label="Удалить картинку"
                           >
                             ✕
-                          </button>
+                          </AButton>
                         </div>
                       </div>
                     </li>
@@ -488,7 +493,7 @@ export function GalleryManager() {
                 <label className="mb-1 block text-sm font-medium text-[var(--color-heading)]">
                   Название
                 </label>
-                <input
+                <AInput
                   autoFocus
                   value={newTitle}
                   onChange={(e) => {
@@ -496,7 +501,6 @@ export function GalleryManager() {
                     setNewSlug(suggestSlug(e.target.value));
                   }}
                   placeholder="Наши фабрики"
-                  className={input}
                   data-testid="gallery-new-title"
                 />
               </div>
@@ -504,11 +508,11 @@ export function GalleryManager() {
                 <label className="mb-1 block text-sm font-medium text-[var(--color-heading)]">
                   Слаг (латиницей — входит в шорткод)
                 </label>
-                <input
+                <AInput
                   value={newSlug}
                   onChange={(e) => setNewSlug(e.target.value)}
                   placeholder="fabriki"
-                  className={`${input} font-mono`}
+                  inputClassName="font-mono"
                   data-testid="gallery-new-slug"
                 />
                 {newSlug && (
@@ -519,22 +523,22 @@ export function GalleryManager() {
               </div>
             </div>
             <div className="mt-5 flex justify-end gap-2">
-              <button
+              <AButton
                 type="button"
                 onClick={() => setCreating(false)}
-                className="rounded-[var(--radius-btn)] border border-[var(--color-border)] px-4 py-2 text-sm"
+                variant="secondary"
               >
                 Отмена
-              </button>
-              <button
+              </AButton>
+              <AButton
                 type="button"
                 data-testid="gallery-create-submit"
                 disabled={creatingBusy || !newTitle.trim() || !newSlug.trim()}
                 onClick={() => void createGallery()}
-                className="rounded-[var(--radius-btn)] bg-[var(--color-primary)] px-4 py-2 text-sm font-medium text-white disabled:opacity-40"
+                variant="primary"
               >
                 {creatingBusy ? "Создаём…" : "Создать"}
-              </button>
+              </AButton>
             </div>
           </div>
         </div>

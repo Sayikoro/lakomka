@@ -18,7 +18,13 @@
  *    пунктами меню), состояние — хук useAdminUiTheme.
  */
 
-import { useEffect, useState } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 import { usePathname } from "next/navigation";
 
 export type AdminUiTheme = "glass" | "classic";
@@ -84,6 +90,66 @@ export function useAdminUiTheme(): [
   }
 
   return [theme, change];
+}
+
+/* ============================================================
+ * Task 177: контекст оформления для стеклянных адаптеров.
+ *
+ * Адаптеры glass-kit (AButton/AInput/ASelect/…) должны знать два
+ * состояния: выбранное оформление («стекло»/«классика») и тёмную
+ * тему (контролы liquid-glass — Switch/Checkbox — принимают
+ * явный проп theme; сам они видят только [data-theme]/.dark,
+ * которых в админке нет — тут data-admin-theme на <html>).
+ *
+ * Провайдер ставится в admin-layout и оборачивает ВСЕ страницы
+ * админки (включая страницу входа); тёмная тема следится за
+ * атрибутом data-admin-theme через MutationObserver — переключение
+ * ThemeToggle мгновенно доезжает до контролов.
+ * ============================================================ */
+
+interface AdminUiState {
+  /** Выбранное оформление: «glass» — рисуем контролы liquid-glass. */
+  uiTheme: AdminUiTheme;
+  /** Тёмная тема админки (data-admin-theme="dark" на <html>). */
+  dark: boolean;
+}
+
+const AdminUiContext = createContext<AdminUiState>({
+  uiTheme: "glass",
+  dark: false,
+});
+
+/** Провайдер контекста оформления (admin-layout). */
+export function AdminUiProvider({
+  uiTheme,
+  children,
+}: {
+  uiTheme: AdminUiTheme;
+  children: React.ReactNode;
+}) {
+  /* Тёмная тема — из атрибута + слежение за его сменой (ThemeToggle). */
+  const [dark, setDark] = useState(false);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    const sync = () =>
+      setDark(root.getAttribute("data-admin-theme") === "dark");
+    sync();
+    const observer = new MutationObserver(sync);
+    observer.observe(root, { attributes: true, attributeFilter: ["data-admin-theme"] });
+    return () => observer.disconnect();
+  }, []);
+
+  const value = useMemo(() => ({ uiTheme, dark }), [uiTheme, dark]);
+  return <AdminUiContext.Provider value={value}>{children}</AdminUiContext.Provider>;
+}
+
+/**
+ * Читает контекст оформления. Вне провайдера (всплеск до монтирования
+ * провайдера) — safely: стекло + светлая, консистентно с дефолтами.
+ */
+export function useAdminUi(): AdminUiState {
+  return useContext(AdminUiContext);
 }
 
 /* Инлайн-скрипт для корневого layout: ставит атрибут ДО первой

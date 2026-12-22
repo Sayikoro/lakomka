@@ -17,6 +17,7 @@
 
 import { useRef, useState } from "react";
 import type { PdfDocInfo } from "@/components/pdf/PdfButtons";
+import { AButton, ATextarea } from "./glass-kit";
 
 interface Item {
   alias: string;
@@ -389,14 +390,14 @@ export function PdfManager({ items: initialItems }: { items: Item[] }) {
                 </div>
 
                 <div className="flex shrink-0 flex-wrap items-center gap-2">
-                  <button
+                  <AButton
                     type="button"
                     onClick={() => pickFile(item.alias)}
                     disabled={!!busyAlias}
-                    className="rounded-[var(--radius-btn)] bg-[var(--color-primary)] px-4 py-2 text-[13px] font-semibold text-white transition hover:bg-[var(--color-primary-hover)] disabled:opacity-50"
+                    variant="primary"
                   >
                     {busy && progress ? "Загрузка…" : item.doc ? "Заменить PDF" : "Загрузить PDF"}
-                  </button>
+                  </AButton>
                   {item.doc && (
                     <>
                       <a
@@ -407,14 +408,14 @@ export function PdfManager({ items: initialItems }: { items: Item[] }) {
                       >
                         Открыть
                       </a>
-                      <button
+                      <AButton
                         type="button"
                         onClick={() => removeDoc(item.alias)}
                         disabled={!!busyAlias}
-                        className="rounded-[var(--radius-btn)] border border-red-200 px-4 py-2 text-[13px] font-medium text-red-600 transition hover:bg-red-50 disabled:opacity-50"
+                        variant="danger"
                       >
                         Удалить
-                      </button>
+                      </AButton>
                     </>
                   )}
                 </div>
@@ -440,21 +441,23 @@ export function PdfManager({ items: initialItems }: { items: Item[] }) {
                   <label className="mb-1 block text-[13px] font-medium text-[var(--color-heading)]">
                     Описание на карточке «Скачать каталоги»
                   </label>
-                  <textarea
+                  <ATextarea
                     value={desc}
                     onChange={(e) => setDescDrafts((d) => ({ ...d, [item.alias]: e.target.value }))}
                     rows={2}
                     placeholder="Например: печатный каталог сладких подарков — полистайте как книгу или скачайте PDF…"
-                    className="w-full rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm focus:border-[var(--color-primary)] focus:outline-none"
+                    className="w-full"
                   />
                   <div className="mt-2 flex items-center gap-3">
-                    <button
+                    <AButton
                       type="button"
                       onClick={() => saveDescription(item.alias)}
-                      className="rounded-[var(--radius-btn)] border-2 border-[var(--color-primary)] px-4 py-1.5 text-[13px] font-medium text-[var(--color-primary)] transition hover:bg-[var(--color-primary)] hover:text-white"
+                      size="sm"
+                      variant="secondary"
+                      className="text-[var(--color-primary)] hover:bg-[var(--color-primary)] hover:text-white"
                     >
                       Сохранить описание
-                    </button>
+                    </AButton>
                     {descSaved[item.alias] && (
                       <span className="text-[13px] text-green-700">✓ Сохранено</span>
                     )}
@@ -469,22 +472,24 @@ export function PdfManager({ items: initialItems }: { items: Item[] }) {
                     Берётся из первой страницы PDF при загрузке. Можно обновить или поставить свою.
                   </p>
                   <div className="flex flex-wrap gap-2">
-                    <button
+                    <AButton
                       type="button"
                       onClick={() => regenCover(item.alias)}
                       disabled={!item.doc || !!busyAlias}
-                      className="rounded-[var(--radius-btn)] border border-[var(--color-border)] px-3 py-1.5 text-[12px] font-medium text-[var(--color-heading)] transition hover:border-[var(--color-primary)] hover:text-[var(--color-primary)] disabled:opacity-40"
+                      size="sm"
+                      variant="secondary"
                     >
                       Из первой страницы
-                    </button>
-                    <button
+                    </AButton>
+                    <AButton
                       type="button"
                       onClick={() => pickCover(item.alias)}
                       disabled={!!busyAlias}
-                      className="rounded-[var(--radius-btn)] border border-[var(--color-border)] px-3 py-1.5 text-[12px] font-medium text-[var(--color-heading)] transition hover:border-[var(--color-primary)] hover:text-[var(--color-primary)] disabled:opacity-40"
+                      size="sm"
+                      variant="secondary"
                     >
                       Своя картинка
-                    </button>
+                    </AButton>
                   </div>
                 </div>
               </div>

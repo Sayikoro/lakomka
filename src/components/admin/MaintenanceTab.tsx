@@ -13,6 +13,7 @@
  */
 
 import { useCallback, useEffect, useState } from "react";
+import { AButton, AInput } from "./glass-kit";
 
 interface BackupItem {
   name: string;
@@ -204,12 +205,7 @@ export function MaintenanceTab() {
     }
   }
 
-  const btn =
-    "rounded-lg border border-[var(--color-border)] px-3 py-1.5 text-xs font-medium transition hover:border-[var(--color-primary)] hover:text-[var(--color-primary)] disabled:pointer-events-none disabled:opacity-40";
-  const btnPrimary =
-    "rounded-lg border border-[var(--color-primary)] bg-[var(--color-primary)] px-3 py-1.5 text-xs font-medium text-white transition hover:bg-[var(--color-primary-hover)] disabled:opacity-40";
-  const dangerBtn =
-    "rounded-lg border border-red-300 px-3 py-1.5 text-xs font-medium text-red-700 transition hover:bg-red-50 disabled:opacity-40";
+  /* Task 177: классы кнопок переехали в AButton (BTN_CLASSIC) */
 
   return (
     <div className="space-y-6" data-testid="maintenance-tab">
@@ -252,17 +248,18 @@ export function MaintenanceTab() {
                     </td>
                     <td className="p-2 text-xs">{fmtBytes(b.size_bytes)}</td>
                     <td className="p-2 text-right whitespace-nowrap">
-                      <button type="button" onClick={() => void downloadBackup(b.name)} disabled={busy !== null} className={`${btn} mr-2`}>
+                      <AButton type="button" variant="secondary" size="sm" className="mr-2" onClick={() => void downloadBackup(b.name)} disabled={busy !== null}>
                         скачать
-                      </button>
-                      <button
+                      </AButton>
+                      <AButton
                         type="button"
+                        variant="danger"
+                        size="sm"
                         onClick={() => setRestoreName(b.name)}
                         disabled={busy !== null}
-                        className={dangerBtn}
                       >
                         восстановить
-                      </button>
+                      </AButton>
                     </td>
                   </tr>
                 ))}
@@ -278,18 +275,19 @@ export function MaintenanceTab() {
               Текущее состояние сохранится в предохранительном дампе.
             </p>
             <div className="flex flex-wrap items-center gap-2">
-              <input
+              <AInput
                 value={restoreConfirm}
                 onChange={(e) => setRestoreConfirm(e.target.value)}
                 placeholder="введите ВОССТАНОВИТЬ"
-                className="w-56 rounded-lg border border-red-300 px-2 py-1.5 text-sm"
+                compact
+                className="w-56"
               />
-              <button type="button" onClick={() => void restoreBackup()} disabled={busy !== null} className={dangerBtn} data-testid="restore-confirm">
+              <AButton type="button" variant="danger" size="sm" onClick={() => void restoreBackup()} disabled={busy !== null} data-testid="restore-confirm">
                 {busy === "restore" ? "Восстанавливаем…" : "Восстановить"}
-              </button>
-              <button type="button" onClick={() => { setRestoreName(""); setRestoreConfirm(""); }} className={btn}>
+              </AButton>
+              <AButton type="button" variant="secondary" size="sm" onClick={() => { setRestoreName(""); setRestoreConfirm(""); }}>
                 отмена
-              </button>
+              </AButton>
             </div>
           </div>
         )}
@@ -310,21 +308,22 @@ export function MaintenanceTab() {
               )}
             </p>
             <div className="mb-3 flex flex-wrap gap-2">
-              <button type="button" onClick={() => void op("vacuum", "/admin/db/vacuum", undefined, "VACUUM выполнен")} disabled={busy !== null} className={btnPrimary} data-testid="db-vacuum">
+              <AButton type="button" variant="primary" size="sm" onClick={() => void op("vacuum", "/admin/db/vacuum", undefined, "VACUUM выполнен")} disabled={busy !== null} data-testid="db-vacuum">
                 {busy === "vacuum" ? "…" : "VACUUM (сжать базу)"}
-              </button>
-              <button type="button" onClick={() => void op("integrity", "/admin/db/integrity", undefined, undefined)} disabled={busy !== null} className={btn} data-testid="db-integrity">
+              </AButton>
+              <AButton type="button" variant="secondary" size="sm" onClick={() => void op("integrity", "/admin/db/integrity", undefined, undefined)} disabled={busy !== null} data-testid="db-integrity">
                 {busy === "integrity" ? "…" : "Проверить целостность"}
-              </button>
-              <button
+              </AButton>
+              <AButton
                 type="button"
+                variant="secondary"
+                size="sm"
                 onClick={() => void op("cleanup", "/admin/db/cleanup", { analytics_days: 180 }, "Чистка выполнена")}
                 disabled={busy !== null}
-                className={btn}
                 title="Удалить аналитику старше 180 суток, протухшие лимиты и старый кеш гео"
               >
                 {busy === "cleanup" ? "…" : "Чистка старых данных"}
-              </button>
+              </AButton>
             </div>
             <div className="max-h-56 overflow-y-auto rounded-lg border border-[var(--color-border)]">
               <table className="w-full text-xs">
@@ -351,16 +350,17 @@ export function MaintenanceTab() {
         </p>
         <div className="mb-3 flex flex-wrap gap-2">
           {Object.entries(JOB_LABELS).map(([type, label]) => (
-            <button
+            <AButton
               key={type}
               type="button"
+              variant="secondary"
+              size="sm"
               onClick={() => void runJob(type)}
               disabled={busy !== null}
-              className={btn}
               data-testid={`job-run-${type}`}
             >
               {busy === `job:${type}` ? "Выполняем…" : label}
-            </button>
+            </AButton>
           ))}
         </div>
         {jobs === null ? (

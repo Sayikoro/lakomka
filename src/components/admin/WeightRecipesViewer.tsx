@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { uploadFileInChunks } from "@/lib/chunked-upload";
+import { AButton, AInput } from "./glass-kit";
 
 export interface WeightSummary {
   weight_g: number;
@@ -404,23 +405,25 @@ export function WeightRecipesViewer({ initialWeights }: Props) {
           Всего граммовок: <b>{weights.length}</b>
         </p>
         <div className="flex gap-2">
-          <button
+          <AButton
             type="button"
             onClick={() => { setNewWeightOpen(true); setNewWeightErr(null); }}
-            className="rounded-[var(--radius-btn)] border border-[var(--color-border)] px-4 py-2 text-sm font-medium text-[var(--color-heading)] hover:border-[var(--color-primary)]"
+            variant="secondary"
+            size="md"
           >
             + Своя граммовка
-          </button>
-          <button
+          </AButton>
+          <AButton
             type="button"
             onClick={() => fileInputRef.current?.click()}
             disabled={importing}
-            className="rounded-[var(--radius-btn)] border-2 border-[var(--color-primary)] px-4 py-2 text-sm font-medium text-[var(--color-primary)] hover:bg-[var(--color-primary)] hover:text-white disabled:opacity-60"
+            variant="secondary"
+            size="md"
           >
             {importing
               ? `Загружаем… ${importPct > 0 && importPct < 100 ? importPct + "%" : ""}`
               : "📥 Загрузить CSV или ZIP"}
-          </button>
+          </AButton>
           <input
             ref={fileInputRef}
             type="file"
@@ -443,7 +446,7 @@ export function WeightRecipesViewer({ initialWeights }: Props) {
       {error && (
         <div className="mb-3 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
           {error}
-          <button onClick={() => setError(null)} className="ml-3 text-xs underline">закрыть</button>
+          <AButton onClick={() => setError(null)} variant="ghost" size="sm" className="ml-3 text-xs underline">закрыть</AButton>
         </div>
       )}
 
@@ -476,9 +479,9 @@ export function WeightRecipesViewer({ initialWeights }: Props) {
               </ul>
             </details>
           )}
-          <button onClick={() => setImportResult(null)} className="mt-2 text-xs text-green-800 underline">
+          <AButton onClick={() => setImportResult(null)} variant="ghost" size="sm" className="mt-2 text-xs text-green-800 underline">
             скрыть
-          </button>
+          </AButton>
         </div>
       )}
 
@@ -491,30 +494,30 @@ export function WeightRecipesViewer({ initialWeights }: Props) {
             </p>
           )}
           {weights.map((w) => (
-            <button
+            <AButton
               key={w.weight_g}
               type="button"
               onClick={() => load(w.weight_g)}
-              className={`flex w-full items-center justify-between rounded-lg border px-3 py-2 text-left text-sm transition ${
-                selected === w.weight_g
-                  ? "border-[var(--color-primary)] bg-[var(--color-primary)] text-white"
-                  : "border-[var(--color-border)] bg-[var(--color-card)] hover:border-[var(--color-primary)]"
-              }`}
+              size="md"
+              variant={selected === w.weight_g ? "primary" : "secondary"}
+              className="flex w-full items-center justify-between text-left"
             >
               <span className="font-medium">{w.weight_g} г</span>
               <span className={`text-xs ${selected === w.weight_g ? "text-white/80" : "text-[var(--color-muted)]"}`}>
                 {w.items_count} поз.
               </span>
-            </button>
+            </AButton>
           ))}
           {selected !== null && (
-            <button
+            <AButton
               type="button"
               onClick={deleteWeightGroup}
-              className="mt-3 w-full rounded-lg border border-red-200 px-3 py-2 text-left text-xs text-red-600 transition hover:bg-red-50"
+              variant="danger"
+              size="md"
+              className="mt-3 w-full text-left text-xs"
             >
               Удалить граммовку {selected} г целиком
-            </button>
+            </AButton>
           )}
         </aside>
 
@@ -531,27 +534,31 @@ export function WeightRecipesViewer({ initialWeights }: Props) {
                   )}
                 </h2>
                 <div className="flex gap-2">
-                  <input
+                  <AInput
                     type="search"
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
                     placeholder="Поиск по названию"
-                    className="w-full max-w-xs rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm focus:border-[var(--color-primary)] focus:outline-none"
+                    className="w-full max-w-xs"
                   />
-                  <button
+                  <AButton
                     type="button"
                     onClick={() => { setCustomOpen(true); setCustomErr(null); }}
-                    className="whitespace-nowrap rounded-[var(--radius-btn)] border border-[var(--color-border)] px-4 py-2 text-sm font-medium text-[var(--color-heading)] hover:border-[var(--color-primary)]"
+                    variant="secondary"
+                    size="md"
+                    className="whitespace-nowrap"
                   >
                     + Своя позиция
-                  </button>
-                  <button
+                  </AButton>
+                  <AButton
                     type="button"
                     onClick={openPicker}
-                    className="whitespace-nowrap rounded-[var(--radius-btn)] bg-[var(--color-primary)] px-4 py-2 text-sm font-medium text-white hover:bg-[var(--color-primary-hover)]"
+                    variant="primary"
+                    size="md"
+                    className="whitespace-nowrap"
                   >
                     + Конфета
-                  </button>
+                  </AButton>
                 </div>
               </div>
 
@@ -629,7 +636,7 @@ export function WeightRecipesViewer({ initialWeights }: Props) {
                           <td className="p-3 text-[var(--color-muted)]">{r.product_manufacturer || "—"}</td>
                           <td className="p-3 text-[var(--color-muted)]">{r.product_sku || "—"}</td>
                           <td className="p-3 text-center">
-                            <input
+                            <AInput
                               type="number"
                               min={1}
                               value={r.quantity}
@@ -644,17 +651,20 @@ export function WeightRecipesViewer({ initialWeights }: Props) {
                                 if (v > 0 && v !== r.quantity) saveQty(r, v);
                                 if (v <= 0) saveQty(r, 1);
                               }}
-                              className="w-16 rounded border border-[var(--color-border)] px-2 py-1 text-center text-sm"
+                              compact
+                              className="w-16"
+                              inputClassName="text-center"
                             />
                           </td>
                           <td className="p-3 text-right">
-                            <button
+                            <AButton
                               type="button"
                               onClick={() => removeRow(r)}
-                              className="text-xs text-[var(--color-muted)] hover:text-red-600"
+                              variant="danger"
+                              size="sm"
                             >
                               удалить
-                            </button>
+                            </AButton>
                           </td>
                         </tr>
                       ))}
@@ -681,7 +691,7 @@ export function WeightRecipesViewer({ initialWeights }: Props) {
                           <td className="p-3 text-xs italic text-[var(--color-muted)]">без карточки</td>
                           <td className="p-3 text-xs text-[var(--color-muted)]">—</td>
                           <td className="p-3 text-center">
-                            <input
+                            <AInput
                               type="number"
                               min={1}
                               value={c.quantity}
@@ -694,17 +704,20 @@ export function WeightRecipesViewer({ initialWeights }: Props) {
                                 if (v > 0 && v !== c.quantity) saveCustomQty(c, v);
                                 if (v <= 0) saveCustomQty(c, 1);
                               }}
-                              className="w-16 rounded border border-[var(--color-border)] px-2 py-1 text-center text-sm"
+                              compact
+                              className="w-16"
+                              inputClassName="text-center"
                             />
                           </td>
                           <td className="p-3 text-right">
-                            <button
+                            <AButton
                               type="button"
                               onClick={() => removeCustomItem(c)}
-                              className="text-xs text-[var(--color-muted)] hover:text-red-600"
+                              variant="danger"
+                              size="sm"
                             >
                               удалить
-                            </button>
+                            </AButton>
                           </td>
                         </tr>
                       ))}
@@ -725,13 +738,13 @@ export function WeightRecipesViewer({ initialWeights }: Props) {
             <h3 className="mb-3 text-lg font-semibold text-[var(--color-heading)]">
               Добавить конфету в {selected} г
             </h3>
-            <input
+            <AInput
               type="search"
               autoFocus
               value={pickerSearch}
               onChange={(e) => setPickerSearch(e.target.value)}
               placeholder="Поиск по названию или SKU"
-              className="mb-3 w-full rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm focus:border-[var(--color-primary)] focus:outline-none"
+              className="mb-3 w-full"
             />
             {loadingComponents ? (
               <p className="text-sm text-[var(--color-muted)]">Загружаем…</p>
@@ -740,40 +753,43 @@ export function WeightRecipesViewer({ initialWeights }: Props) {
             ) : (
               <div className="min-h-0 flex-1 overflow-y-auto rounded-lg border border-[var(--color-border)]">
                 {pickerFiltered.map((c) => (
-                  <button
+                  <AButton
                     key={c.id}
                     type="button"
                     onClick={() => setPickedId(c.id)}
-                    className={`block w-full px-3 py-2 text-left text-sm hover:bg-[var(--color-bg-soft)] ${
+                    variant="ghost"
+                    size="md"
+                    className={`block w-full text-left ${
                       pickedId === c.id ? "bg-[var(--color-bg-soft)] font-medium" : ""
                     }`}
                   >
                     {c.name}
                     {c.sku && <span className="ml-2 text-xs text-[var(--color-muted)]">{c.sku}</span>}
-                  </button>
+                  </AButton>
                 ))}
               </div>
             )}
             <div className="mt-4 flex items-center gap-3">
               <label className="text-sm">Кол-во:</label>
-              <input
+              <AInput
                 type="number"
                 min={1}
                 value={pickedQty}
                 onChange={(e) => setPickedQty(Math.max(1, Number(e.target.value) || 1))}
-                className="w-20 rounded border border-[var(--color-border)] px-2 py-1 text-sm"
+                compact
+                className="w-20"
               />
             </div>
             {pickerError && <p className="mt-2 text-xs text-red-600">{pickerError}</p>}
             <div className="mt-4 flex justify-end gap-2">
-              <button type="button" onClick={() => setPickerOpen(false)}
-                className="rounded-[var(--radius-btn)] border border-[var(--color-border)] px-4 py-2 text-sm">
+              <AButton type="button" onClick={() => setPickerOpen(false)}
+                variant="secondary" size="md">
                 Отмена
-              </button>
-              <button type="button" disabled={!pickedId} onClick={addComponent}
-                className="rounded-[var(--radius-btn)] bg-[var(--color-primary)] px-4 py-2 text-sm text-white disabled:opacity-50">
+              </AButton>
+              <AButton type="button" disabled={!pickedId} onClick={addComponent}
+                variant="primary" size="md">
                 Добавить
-              </button>
+              </AButton>
             </div>
           </div>
         </div>
@@ -790,7 +806,7 @@ export function WeightRecipesViewer({ initialWeights }: Props) {
             <p className="mb-3 text-xs text-[var(--color-muted)]">
               Создайте любую ступень веса (например 750 г), затем добавьте в неё конфеты и свои позиции.
             </p>
-            <input
+            <AInput
               type="number"
               min={1}
               autoFocus
@@ -798,18 +814,18 @@ export function WeightRecipesViewer({ initialWeights }: Props) {
               onChange={(e) => setNewWeight(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && createWeightGroup()}
               placeholder="Вес в граммах, напр. 750"
-              className="mb-2 w-full rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm focus:border-[var(--color-primary)] focus:outline-none"
+              className="mb-2 w-full"
             />
             {newWeightErr && <p className="mb-2 text-xs text-red-600">{newWeightErr}</p>}
             <div className="mt-4 flex justify-end gap-2">
-              <button type="button" onClick={() => setNewWeightOpen(false)}
-                className="rounded-[var(--radius-btn)] border border-[var(--color-border)] px-4 py-2 text-sm">
+              <AButton type="button" onClick={() => setNewWeightOpen(false)}
+                variant="secondary" size="md">
                 Отмена
-              </button>
-              <button type="button" onClick={createWeightGroup}
-                className="rounded-[var(--radius-btn)] bg-[var(--color-primary)] px-4 py-2 text-sm text-white">
+              </AButton>
+              <AButton type="button" onClick={createWeightGroup}
+                variant="primary" size="md">
                 Создать
-              </button>
+              </AButton>
             </div>
           </div>
         </div>
@@ -827,34 +843,35 @@ export function WeightRecipesViewer({ initialWeights }: Props) {
               Для состава, которого нет среди товаров: упаковка, открытка, бант…
               Позиция живёт только в рецепте (в автосборку набора не попадает).
             </p>
-            <input
+            <AInput
               type="text"
               autoFocus
               value={customName}
               onChange={(e) => setCustomName(e.target.value)}
               placeholder="Название, напр. Открытка"
-              className="mb-2 w-full rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm focus:border-[var(--color-primary)] focus:outline-none"
+              className="mb-2 w-full"
             />
             <label className="flex items-center gap-2 text-sm">
               Кол-во:
-              <input
+              <AInput
                 type="number"
                 min={1}
                 value={customQty}
                 onChange={(e) => setCustomQty(Math.max(1, Number(e.target.value) || 1))}
-                className="w-20 rounded border border-[var(--color-border)] px-2 py-1 text-sm"
+                compact
+                className="w-20"
               />
             </label>
             {customErr && <p className="mt-2 text-xs text-red-600">{customErr}</p>}
             <div className="mt-4 flex justify-end gap-2">
-              <button type="button" onClick={() => setCustomOpen(false)}
-                className="rounded-[var(--radius-btn)] border border-[var(--color-border)] px-4 py-2 text-sm">
+              <AButton type="button" onClick={() => setCustomOpen(false)}
+                variant="secondary" size="md">
                 Отмена
-              </button>
-              <button type="button" onClick={addCustomItem}
-                className="rounded-[var(--radius-btn)] bg-[var(--color-primary)] px-4 py-2 text-sm text-white">
+              </AButton>
+              <AButton type="button" onClick={addCustomItem}
+                variant="primary" size="md">
                 Добавить
-              </button>
+              </AButton>
             </div>
           </div>
         </div>
@@ -956,14 +973,15 @@ function CoverModal({
         )}
 
         <div className="mt-4 flex justify-end">
-          <button
+          <AButton
             type="button"
             onClick={onClose}
             disabled={uploading}
-            className="rounded-[var(--radius-btn)] border border-[var(--color-border)] px-4 py-2 text-sm"
+            variant="secondary"
+            size="md"
           >
             Закрыть
-          </button>
+          </AButton>
         </div>
       </div>
     </div>

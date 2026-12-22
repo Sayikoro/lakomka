@@ -25,6 +25,8 @@ import {
 } from "@/lib/order-status";
 /* Task 167 (пп. 3, 7, 13): скелетон, empty-state с кнопками, sticky-шапка */
 import { EmptyState, TableSkeleton } from "@/components/admin/TableStates";
+/* Task 177: контролы — адаптеры стеклянной темы */
+import { AButton, AInput, ASelect } from "@/components/admin/glass-kit";
 
 interface OrderRow {
   id: number;
@@ -301,10 +303,10 @@ export default function AdminOrdersPage() {
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-6">
           <label className="block text-xs text-[var(--color-muted)]">
             Статус
-            <select
+            <ASelect
               value={filters.status}
               onChange={(e) => setFilter("status", e.target.value)}
-              className="mt-1 w-full rounded-lg border border-[var(--color-border)] px-2 py-2 text-sm text-[var(--color-heading)]"
+              className="mt-1 w-full"
             >
               <option value="">Все статусы</option>
               {ORDER_STATUSES.map((s) => (
@@ -312,56 +314,56 @@ export default function AdminOrdersPage() {
                   {s.label}
                 </option>
               ))}
-            </select>
+            </ASelect>
           </label>
           <label className="block text-xs text-[var(--color-muted)]">
             Номер заказа
-            <input
+            <AInput
               type="text"
               value={filters.number}
               onChange={(e) => setFilter("number", e.target.value)}
               placeholder="ЛК-2026…"
-              className="mt-1 w-full rounded-lg border border-[var(--color-border)] px-2 py-2 text-sm text-[var(--color-heading)] placeholder:text-[var(--color-muted)]"
+              className="mt-1 w-full"
             />
           </label>
           <label className="block text-xs text-[var(--color-muted)]">
             Телефон (точно)
-            <input
+            <AInput
               type="tel"
               value={filters.phone}
               onChange={(e) => setFilter("phone", e.target.value)}
               placeholder="+7 900 000-00-00"
-              className="mt-1 w-full rounded-lg border border-[var(--color-border)] px-2 py-2 text-sm text-[var(--color-heading)] placeholder:text-[var(--color-muted)]"
+              className="mt-1 w-full"
             />
           </label>
           <label className="block text-xs text-[var(--color-muted)]">
             Письмо клиенту
-            <select
+            <ASelect
               value={filters.email}
               onChange={(e) => setFilter("email", e.target.value)}
-              className="mt-1 w-full rounded-lg border border-[var(--color-border)] px-2 py-2 text-sm text-[var(--color-heading)]"
+              className="mt-1 w-full"
             >
               <option value="">Все</option>
               <option value="0">Не отправлено</option>
               <option value="1">Отправлено</option>
-            </select>
+            </ASelect>
           </label>
           <label className="block text-xs text-[var(--color-muted)]">
             С даты
-            <input
+            <AInput
               type="date"
               value={filters.from}
               onChange={(e) => setFilter("from", e.target.value)}
-              className="mt-1 w-full rounded-lg border border-[var(--color-border)] px-2 py-2 text-sm text-[var(--color-heading)]"
+              className="mt-1 w-full"
             />
           </label>
           <label className="block text-xs text-[var(--color-muted)]">
             По дату
-            <input
+            <AInput
               type="date"
               value={filters.to}
               onChange={(e) => setFilter("to", e.target.value)}
-              className="mt-1 w-full rounded-lg border border-[var(--color-border)] px-2 py-2 text-sm text-[var(--color-heading)]"
+              className="mt-1 w-full"
             />
           </label>
         </div>
@@ -410,14 +412,15 @@ export default function AdminOrdersPage() {
             }
           >
             {hasFilters ? (
-              <button
+              <AButton
                 type="button"
                 data-testid="orders-empty-reset"
                 onClick={resetFilters}
-                className="rounded-[var(--radius-btn)] bg-[var(--color-primary)] px-4 py-2 text-sm font-medium text-white hover:bg-[var(--color-primary-hover)]"
+                variant="primary"
+                size="md"
               >
                 Сбросить фильтры
-              </button>
+              </AButton>
             ) : (
               <a
                 href="/"
@@ -544,75 +547,76 @@ export default function AdminOrdersPage() {
               </span>
               {pages > 1 && (
               <div className="flex items-center gap-1">
-                <button
+                <AButton
                   type="button"
                   disabled={page <= 1 || fetching}
                   onClick={() => setPage(1)}
                   aria-label="Первая страница"
-                  className="rounded-lg border border-[var(--color-border)] px-2.5 py-1.5 text-sm disabled:opacity-40 hover:border-[var(--color-primary)]"
+                  variant="secondary"
+                  size="sm"
                 >
                   «
-                </button>
-                <button
+                </AButton>
+                <AButton
                   type="button"
                   disabled={page <= 1 || fetching}
                   onClick={() => setPage(page - 1)}
                   aria-label="Предыдущая страница"
-                  className="rounded-lg border border-[var(--color-border)] px-2.5 py-1.5 text-sm disabled:opacity-40 hover:border-[var(--color-primary)]"
+                  variant="secondary"
+                  size="sm"
                 >
                   ‹
-                </button>
+                </AButton>
                 {pageNumbers(page, pages).map((n) => (
-                  <button
+                  <AButton
                     key={n}
                     type="button"
                     disabled={fetching}
                     onClick={() => setPage(n)}
                     aria-current={n === page ? "page" : undefined}
-                    className={`min-w-[34px] rounded-lg border px-2 py-1.5 text-sm transition-colors ${
-                      n === page
-                        ? "border-[var(--color-primary)] bg-[var(--color-primary)] text-white"
-                        : "border-[var(--color-border)] hover:border-[var(--color-primary)]"
-                    }`}
+                    variant={n === page ? "primary" : "secondary"}
+                    size="sm"
+                    className="min-w-[34px]"
                   >
                     {n}
-                  </button>
+                  </AButton>
                 ))}
-                <button
+                <AButton
                   type="button"
                   disabled={page >= pages || fetching}
                   onClick={() => setPage(page + 1)}
                   aria-label="Следующая страница"
-                  className="rounded-lg border border-[var(--color-border)] px-2.5 py-1.5 text-sm disabled:opacity-40 hover:border-[var(--color-primary)]"
+                  variant="secondary"
+                  size="sm"
                 >
                   ›
-                </button>
-                <button
+                </AButton>
+                <AButton
                   type="button"
                   disabled={page >= pages || fetching}
                   onClick={() => setPage(pages)}
                   aria-label="Последняя страница"
-                  className="rounded-lg border border-[var(--color-border)] px-2.5 py-1.5 text-sm disabled:opacity-40 hover:border-[var(--color-primary)]"
+                  variant="secondary"
+                  size="sm"
                 >
                   »
-                </button>
+                </AButton>
               </div>
               )}
               <label className="flex items-center gap-2 text-sm text-[var(--color-muted)]">
                 На странице
-                <select
+                <ASelect
                   value={perPage}
                   onChange={(e) => {
                     setPerPage(Number(e.target.value) || 50);
                     setPage(1);
                   }}
                   aria-label="Заказов на странице"
-                  className="rounded-lg border border-[var(--color-border)] px-2 py-1.5 text-sm"
                 >
                   {[20, 50, 100, 200].map((n) => (
                     <option key={n} value={n}>{n}</option>
                   ))}
-                </select>
+                </ASelect>
               </label>
             </div>
           )}

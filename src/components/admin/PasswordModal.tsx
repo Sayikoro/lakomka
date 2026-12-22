@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import type { AdminUser } from "@/app/admin/users/page";
+import { AButton, AInput } from "./glass-kit";
 
 interface Props {
   user: AdminUser;
@@ -96,22 +97,20 @@ export function PasswordModal({ user, onClose }: Props) {
               <code className="block break-all rounded bg-[var(--color-card)] px-2 py-1 text-sm font-mono text-[var(--color-heading)]">
                 {generated}
               </code>
-              <button
+              <AButton
                 type="button"
+                variant="ghost"
+                size="sm"
+                className="mt-2"
                 onClick={() => navigator.clipboard.writeText(generated)}
-                className="mt-2 text-xs text-[var(--color-primary)] hover:underline"
               >
                 Скопировать
-              </button>
+              </AButton>
             </div>
             <div className="flex justify-end">
-              <button
-                type="button"
-                onClick={onClose}
-                className="rounded-[var(--radius-btn)] bg-[var(--color-primary)] px-4 py-2 text-sm text-white"
-              >
+              <AButton type="button" variant="primary" size="md" onClick={onClose}>
                 Готово
-              </button>
+              </AButton>
             </div>
           </>
         ) : (
@@ -120,22 +119,23 @@ export function PasswordModal({ user, onClose }: Props) {
               Новый пароль
             </label>
             <div className="mb-3 flex gap-2">
-              <input
+              <AInput
                 type="text"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="минимум 6 символов"
                 autoFocus
-                className="min-w-0 flex-1 rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm focus:border-[var(--color-primary)] focus:outline-none"
+                className="min-w-0 flex-1"
               />
-              <button
+              <AButton
                 type="button"
+                variant="secondary"
+                size="md"
                 onClick={() => setPassword(generatePassword())}
-                className="rounded-lg border border-[var(--color-border)] px-3 py-2 text-xs text-[var(--color-muted)] hover:border-[var(--color-primary)]"
                 title="Сгенерировать пароль"
               >
                 🎲
-              </button>
+              </AButton>
             </div>
 
             {error && (
@@ -145,30 +145,22 @@ export function PasswordModal({ user, onClose }: Props) {
             )}
 
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <button
-                type="button"
-                onClick={submitReset}
-                disabled={resetting}
-                className="text-xs text-[var(--color-muted)] hover:text-red-600 disabled:opacity-50"
-              >
+              <AButton type="button" variant="ghost" size="sm" onClick={submitReset} disabled={resetting}>
                 {resetting ? "…" : "Сгенерировать и сохранить"}
-              </button>
+              </AButton>
               <div className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={onClose}
-                  className="rounded-[var(--radius-btn)] border border-[var(--color-border)] px-4 py-2 text-sm"
-                >
+                <AButton type="button" variant="secondary" size="md" onClick={onClose}>
                   Отмена
-                </button>
-                <button
+                </AButton>
+                <AButton
                   type="button"
+                  variant="primary"
+                  size="md"
                   onClick={submitChange}
                   disabled={saving || password.length < 6}
-                  className="rounded-[var(--radius-btn)] bg-[var(--color-primary)] px-4 py-2 text-sm text-white disabled:opacity-50"
                 >
                   {saving ? "Сохраняем…" : "Сохранить"}
-                </button>
+                </AButton>
               </div>
             </div>
           </>

@@ -11,6 +11,7 @@
    ============================================================ */
 
 import { useCallback, useEffect, useState } from "react";
+import { AButton, AInput, ATextarea } from "./glass-kit";
 
 interface AdminCategory {
   id: number;
@@ -133,8 +134,7 @@ export function CategoriesSeo() {
     }
   };
 
-  const input =
-    "w-full rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm focus:border-[var(--color-primary)] focus:outline-none";
+  /* Task 177: классы полей переехали в адаптеры glass-kit (inputCls) */
 
   return (
     <div
@@ -142,12 +142,14 @@ export function CategoriesSeo() {
       data-testid="categories-seo-panel"
     >
       {/* Task 158: шапка-кнопка — панель открывается/закрывается целиком */}
-      <button
+      <AButton
         type="button"
         onClick={() => setPanelOpen((v) => !v)}
         aria-expanded={panelOpen}
         data-testid="categories-seo-panel-toggle"
-        className="flex w-full cursor-pointer items-center justify-between gap-3 p-6 text-left"
+        variant="ghost"
+        size="md"
+        className="flex w-full cursor-pointer items-center justify-between gap-3 text-left"
       >
         <span>
           <span className="text-lg font-semibold text-[var(--color-heading)]">
@@ -183,7 +185,7 @@ export function CategoriesSeo() {
             <path d="M4 6l4 4 4-4" />
           </svg>
         </span>
-      </button>
+      </AButton>
 
       {panelOpen && (
         <div className="border-t border-[var(--color-border)] p-6">
@@ -213,12 +215,14 @@ export function CategoriesSeo() {
                 className={`rounded-lg border border-[var(--color-border)] ${hidden ? "opacity-70" : ""}`}
                 data-testid={`categories-seo-item-${c.slug}`}
               >
-                <button
+                <AButton
                   type="button"
                   onClick={() => setOpenId(isOpen ? null : c.id)}
                   aria-expanded={isOpen}
                   data-testid={`categories-seo-toggle-${c.slug}`}
-                  className="flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-3 text-left"
+                  variant="ghost"
+                  size="md"
+                  className="flex w-full cursor-pointer items-center justify-between gap-3 text-left"
                 >
                   <span className="text-sm font-medium text-[var(--color-heading)]">
                     {c.name}
@@ -284,7 +288,7 @@ export function CategoriesSeo() {
                       <path d="M4 6l4 4 4-4" />
                     </svg>
                   </span>
-                </button>
+                </AButton>
 
                 {isOpen && (
                   <div className="space-y-3 border-t border-[var(--color-border)] p-4">
@@ -292,53 +296,51 @@ export function CategoriesSeo() {
                       <label className="mb-1 block text-xs font-medium text-[var(--color-heading)]">
                         Meta title (до 200 символов)
                       </label>
-                      <input
+                      <AInput
                         type="text"
                         value={draft.meta_title}
                         maxLength={200}
                         onChange={(e) => setDraft(c.id, { meta_title: e.target.value })}
                         placeholder={`Авто: «${c.name} — каталог подарков»`}
-                        className={input}
                       />
                     </div>
                     <div>
                       <label className="mb-1 block text-xs font-medium text-[var(--color-heading)]">
                         Meta description (до 300 символов)
                       </label>
-                      <textarea
+                      <ATextarea
                         value={draft.meta_description}
                         maxLength={300}
                         rows={2}
                         onChange={(e) => setDraft(c.id, { meta_description: e.target.value })}
                         placeholder="Авто: подарки категории с доставкой по Хабаровску…"
-                        className={input}
                       />
                     </div>
                     <div>
                       <label className="mb-1 block text-xs font-medium text-[var(--color-heading)]">
                         Текст на странице категории (до 5000 символов)
                       </label>
-                      <textarea
+                      <ATextarea
                         value={draft.seo_text}
                         maxLength={5000}
                         rows={4}
                         onChange={(e) => setDraft(c.id, { seo_text: e.target.value })}
                         placeholder="Например: какие подарки входят в категорию, чем они хороши, условия доставки…"
-                        className={input}
                       />
                       <p className="mt-1 text-xs text-[var(--color-muted)]">
                         Пусто — блока текста на странице не будет.
                       </p>
                     </div>
-                    <button
+                    <AButton
                       type="button"
                       onClick={() => void save(c)}
                       disabled={savingId === c.id}
                       data-testid={`categories-seo-save-${c.slug}`}
-                      className="rounded-[var(--radius-btn)] bg-[var(--color-primary)] px-4 py-2 text-sm font-medium text-white transition hover:bg-[var(--color-primary-hover)] disabled:opacity-50"
+                      variant="primary"
+                      size="md"
                     >
                       {savingId === c.id ? "Сохраняем…" : "Сохранить"}
-                    </button>
+                    </AButton>
                   </div>
                 )}
               </div>

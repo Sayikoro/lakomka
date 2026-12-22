@@ -8,6 +8,7 @@ import { HealthTab } from "./HealthTab";
 import { MaintenanceTab } from "./MaintenanceTab";
 import { MailTemplatesTab } from "./MailTemplatesTab";
 import { SecurityAdminTab } from "./SecurityAdminTab";
+import { AButton } from "./glass-kit";
 import type { AdminSettings } from "@/app/admin/settings/page";
 
 /**
@@ -48,37 +49,34 @@ export function SettingsTabs({ settings }: { settings: AdminSettings }) {
     }
   }, []);
 
-  const tabCls = (active: boolean) =>
-    `rounded-full px-5 py-2 text-sm font-medium transition ${
-      active
-        ? "bg-[var(--color-primary)] text-white shadow"
-        : "border border-[var(--color-border)] bg-[var(--color-card)] text-[var(--color-heading)] hover:border-[var(--color-primary)] hover:text-[var(--color-primary)]"
-    }`;
+  /* Task 177: классы таблеток переехали в AButton (BTN_CLASSIC) */
 
   return (
     <div>
-      <div className="mb-6 flex flex-wrap gap-2">
-        <button type="button" onClick={() => setTab("main")} className={tabCls(tab === "main")}>
+      {/* Task 177: вкладки — AButton (стекло — GlassButton), testid
+         сохранены за e2e (task174/task175/task164 кликают tab-shop и др.) */}
+      <div className="mb-6 flex flex-wrap items-center gap-2">
+        <AButton type="button" onClick={() => setTab("main")} size="md" variant={tab === "main" ? "primary" : "secondary"}>
           Основные
-        </button>
-        <button type="button" onClick={() => setTab("shop")} className={tabCls(tab === "shop")} data-testid="tab-shop">
+        </AButton>
+        <AButton type="button" onClick={() => setTab("shop")} size="md" variant={tab === "shop" ? "primary" : "secondary"} data-testid="tab-shop">
           Витрина
-        </button>
-        <button type="button" onClick={() => setTab("update")} className={tabCls(tab === "update")}>
+        </AButton>
+        <AButton type="button" onClick={() => setTab("update")} size="md" variant={tab === "update" ? "primary" : "secondary"}>
           Обновление
-        </button>
-        <button type="button" onClick={() => setTab("security")} className={tabCls(tab === "security")} data-testid="tab-security">
+        </AButton>
+        <AButton type="button" onClick={() => setTab("security")} size="md" variant={tab === "security" ? "primary" : "secondary"} data-testid="tab-security">
           Безопасность
-        </button>
-        <button type="button" onClick={() => setTab("health")} className={tabCls(tab === "health")} data-testid="tab-health">
+        </AButton>
+        <AButton type="button" onClick={() => setTab("health")} size="md" variant={tab === "health" ? "primary" : "secondary"} data-testid="tab-health">
           Здоровье
-        </button>
-        <button type="button" onClick={() => setTab("maintenance")} className={tabCls(tab === "maintenance")} data-testid="tab-maintenance">
+        </AButton>
+        <AButton type="button" onClick={() => setTab("maintenance")} size="md" variant={tab === "maintenance" ? "primary" : "secondary"} data-testid="tab-maintenance">
           Обслуживание
-        </button>
-        <button type="button" onClick={() => setTab("mail")} className={tabCls(tab === "mail")} data-testid="tab-mail">
+        </AButton>
+        <AButton type="button" onClick={() => setTab("mail")} size="md" variant={tab === "mail" ? "primary" : "secondary"} data-testid="tab-mail">
           Письма
-        </button>
+        </AButton>
       </div>
 
       {tab === "main" ? (

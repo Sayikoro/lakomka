@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { ORDER_STATUSES } from "@/lib/order-status";
+/* Task 177: контролы — адаптеры стеклянной темы */
+import { AButton, ASelect, ATextarea } from "./glass-kit";
 
 interface Props {
   orderId: number;
@@ -52,29 +54,29 @@ export function StatusChanger({ orderId, currentStatus, onChanged }: Props) {
         <label className="mb-1 block text-xs font-medium text-[var(--color-heading)]">
           Новый статус
         </label>
-        <select
+        <ASelect
           value={status}
           onChange={(e) => setStatus(e.target.value)}
-          className="w-full rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm focus:border-[var(--color-primary)] focus:outline-none"
+          className="w-full"
         >
           {ORDER_STATUSES.map((s) => (
             <option key={s.value} value={s.value}>
               {s.label}
             </option>
           ))}
-        </select>
+        </ASelect>
       </div>
 
       <div>
         <label className="mb-1 block text-xs font-medium text-[var(--color-heading)]">
           Комментарий (опционально)
         </label>
-        <textarea
+        <ATextarea
           value={comment}
           onChange={(e) => setComment(e.target.value)}
           rows={2}
           placeholder="Например: подтверждено по телефону"
-          className="w-full rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm focus:border-[var(--color-primary)] focus:outline-none"
+          className="w-full"
         />
       </div>
 
@@ -84,13 +86,15 @@ export function StatusChanger({ orderId, currentStatus, onChanged }: Props) {
         </div>
       )}
 
-      <button
+      <AButton
         type="submit"
         disabled={submitting || status === currentStatus}
-        className="w-full rounded-[var(--radius-btn)] bg-[var(--color-primary)] px-4 py-2 text-sm font-medium text-white transition hover:bg-[var(--color-primary-hover)] disabled:opacity-50"
+        variant="primary"
+        size="md"
+        className="w-full"
       >
         {submitting ? "Сохраняем…" : "Изменить статус"}
-      </button>
+      </AButton>
     </form>
   );
 }

@@ -12,6 +12,7 @@
 
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
+import { AButton } from "@/components/admin/glass-kit";
 
 const STORAGE_KEY = "admin_theme";
 
@@ -54,17 +55,22 @@ export function ThemeToggle() {
   }
 
   return (
-    <button
+    /* Task 177: AButton — в «Стекле» настоящая стеклянная кнопка,
+     * в «Классике» прежняя пилюля с обводкой (secondary sm + свои
+     * размеры-классы в className). testid обязателен — e2e. */
+    <AButton
       type="button"
+      variant="secondary"
+      size="sm"
       onClick={toggle}
       data-testid="theme-toggle"
       aria-label={theme === "dark" ? "Включить светлую тему" : "Включить тёмную тему"}
       title={theme === "dark" ? "Светлая тема" : "Тёмная тема"}
-      className="inline-flex items-center gap-1.5 rounded-full border border-[var(--color-border)] px-2.5 py-1 text-[11px] text-[var(--color-muted)] transition-colors hover:border-[var(--color-primary)] hover:text-[var(--color-heading)]"
+      className="rounded-full text-[11px]"
     >
       <span aria-hidden>{theme === "dark" ? "🌙" : "☀️"}</span>
       {theme === "dark" ? "Тёмная" : "Светлая"}
-    </button>
+    </AButton>
   );
 }
 
