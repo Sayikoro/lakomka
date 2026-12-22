@@ -14,6 +14,7 @@ import { TextsProvider } from "@/components/texts/TextsProvider";
 import { AiGuard } from "@/components/security/AiGuard";
 import { THEME_NOFLASH_SCRIPT, AdminThemeSync } from "@/components/admin/ThemeToggle";
 import { parsePopupFx, popupFxClass } from "@/lib/popup-fx";
+import { ADMIN_UI_NOFLASH_SCRIPT, AdminUiThemeSync } from "@/components/admin/AdminUiTheme";
 
 const poppins = Poppins({
   subsets: ["latin"],
@@ -106,6 +107,10 @@ export default async function RootLayout({
            только на клиенте, React не должен ругаться на html. */}
         <script dangerouslySetInnerHTML={{ __html: THEME_NOFLASH_SCRIPT }} />
         <AdminThemeSync />
+        {/* Task 175: оформление админки («Стекло»/«Классика») — та же схема
+           no-flash + синхронизатор по маршруту, что и у тёмной темы. */}
+        <script dangerouslySetInnerHTML={{ __html: ADMIN_UI_NOFLASH_SCRIPT }} />
+        <AdminUiThemeSync />
         <AiGuard />
         <TextsProvider texts={cfg.texts}>
           <RoutePreloader />

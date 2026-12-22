@@ -17,6 +17,12 @@
  *    открывает выезжающее меню со всеми разделами.
  *  - Формы/скроллбары/фокус приведены к единому виду CSS-слоем .admin-scope
  *    (globals.css, Task 137) — витрину он не затрагивает.
+ *  - ОФОРМЛЕНИЕ «Стекло»/«Классика» (Task 176): скин стекла
+ *    (globals.css, html[data-admin-ui="glass"] + обои-градиент) и
+ *    WebGL2-компоненты liquid-glass (переключатель в сайдбаре под
+ *    всеми пунктами, кнопка «На сайт»). Выбор — в localStorage
+ *    «admin_ui_theme», применяется атрибутом на <html>, витрину не
+ *    трогает. По умолчанию — «Стекло», «Классика» в один клик.
  *
  * Набор ссылок и правила видимости по ролям не изменились.
  */
@@ -33,6 +39,9 @@ import { ThemeToggle } from "@/components/admin/ThemeToggle";
 import { AdminFeedbackProvider } from "@/components/admin/Feedback";
 import { GlobalSearch } from "@/components/admin/GlobalSearch";
 import { ApiConnectionBanner } from "@/components/admin/ApiConnection";
+import { useAdminUiTheme } from "@/components/admin/AdminUiTheme";
+import { AdminUiThemeToggle } from "@/components/admin/AdminUiThemeToggle";
+import { GlassButton } from "@/components/liquid-glass/glass-button";
 import {
   IconAnalytics,
   IconBox,
@@ -202,6 +211,9 @@ export default function AdminLayout({
   }>({ path: "", status: "loading", user: null });
   /* Выезжающее меню на экранах < lg (планшет/телефон) */
   const [menuOpen, setMenuOpen] = useState(false);
+  /* Оформление «Стекло»/«Классика» (Task 176): хук читает localStorage
+   * и хранит выбор; атрибут на <html> уже поставлен no-flash скриптом. */
+  const [uiTheme, changeUiTheme] = useAdminUiTheme();
 
   const isLoginPage = pathname.startsWith("/admin/login");
 
@@ -341,6 +353,18 @@ export default function AdminLayout({
         ))}
       </nav>
 
+      {/* Переключатель оформления (Task 176): ПОД ВСЕМИ пунктами меню.
+         «Стекло» — новый дизайн на liquid-glass, «Классика» — прежний
+         вид. Выбор сохраняется в localStorage и применяется мгновенно. */}
+      <div className="shrink-0 border-t border-[var(--color-border)] px-4 pb-3 pt-3">
+        <p className="pb-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--color-muted)]">
+          Оформление
+        </p>
+        <div data-testid="admin-ui-toggle">
+          <AdminUiThemeToggle value={uiTheme} onChange={changeUiTheme} />
+        </div>
+      </div>
+
       {/* Низ сайдбара: карточка пользователя */}
       <div className="shrink-0 border-t border-[var(--color-border)] p-3 text-sm">
         {user && (
@@ -372,6 +396,10 @@ export default function AdminLayout({
 
   return (
     <div className="admin-scope min-h-screen bg-[var(--color-bg-soft)]">
+      {/* Обои-градиент под стеклом (Task 176): виден только при
+         html[data-admin-ui="glass"], display управляется из CSS. */}
+      <div aria-hidden="true" className="admin-glass-backdrop" />
+
       {/* Тосты и подтверждения (Task 152) — на весь шелл админки */}
       <AdminFeedbackProvider>
       {/* Task 167 (п.8): баннер «нет связи с API» + автопереподключение */}
@@ -408,17 +436,36 @@ export default function AdminLayout({
 
           <div className="ml-auto flex shrink-0 items-center gap-2">
             <UpdateBadge isSuperAdmin={user?.role === "super_admin"} />
-            <a
-              href="/"
-              target="_blank"
-              rel="noopener noreferrer"
-              title="Открыть витрину в новой вкладке"
-              aria-label="Открыть витрину сайта"
-              className="hidden items-center gap-1.5 rounded-full border border-[var(--color-border)] px-2.5 py-1 text-[11px] text-[var(--color-muted)] transition-colors hover:border-[var(--color-primary)] hover:text-[var(--color-heading)] md:inline-flex"
-            >
-              <IconExternal className="h-3.5 w-3.5" />
-              На сайт
-            </a>
+            {uiTheme === "glass" ? (
+              /* «Стекло»: кнопка из liquid-glass (asChild — стеклянная
+                 линза на самой ссылке; в статике/без WebGL2 остаётся
+                 CSS-заглушка GlassButton) */
+              <GlassButton asChild size="sm" className="hidden md:inline-flex">
+                <a
+                  href="/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  title="Открыть витрину в новой вкладке"
+                  aria-label="Открыть витрину сайта"
+                  className="hidden items-center gap-1.5 text-[13px] md:inline-flex"
+                >
+                  <IconExternal className="h-3.5 w-3.5" />
+                  На сайт
+                </a>
+              </GlassButton>
+            ) : (
+              <a
+                href="/"
+                target="_blank"
+                rel="noopener noreferrer"
+                title="Открыть витрину в новой вкладке"
+                aria-label="Открыть витрину сайта"
+                className="hidden items-center gap-1.5 rounded-full border border-[var(--color-border)] px-2.5 py-1 text-[11px] text-[var(--color-muted)] transition-colors hover:border-[var(--color-primary)] hover:text-[var(--color-heading)] md:inline-flex"
+              >
+                <IconExternal className="h-3.5 w-3.5" />
+                На сайт
+              </a>
+            )}
             <ThemeToggle />
           </div>
         </header>

@@ -12,6 +12,9 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Vendored library (copied verbatim, MIT): правило «COPY VERBATIM» запрещает
+    // правки движка, поэтому и линтить его не нужно (Task 175).
+    "src/components/liquid-glass/**",
   ]),
 ]);
 
