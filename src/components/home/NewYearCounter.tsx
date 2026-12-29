@@ -118,9 +118,25 @@ export function NewYearCounter({ enabled, initialParts }: Props) {
 
   /* Живой отсчёт: микротаск после монтирования (синхронный setState
      в эффекте запрещён react-hooks v6), далее раз в секунду —
-     блок «живёт», даже если страницу оставили открытой до полночи */
+     блок «живёт», даже если страницу оставили открытой до полночи.
+     Task 179: момент, когда все четыре части обнулились (было «не всё
+     нули», стало «всё нули») — таймер «досчитал до конца» на глазах у
+     посетителя: сообщаем приветствию (ny-countdown-zero), чтобы волна
+     «С новым годом» сыграла прямо в наступивший Новый год. */
+  const prevPartsRef = useRef<NyParts>(initialParts);
   useEffect(() => {
-    const update = () => setParts(timeUntilNewYearParts());
+    const update = () => {
+      const next = timeUntilNewYearParts();
+      const prev = prevPartsRef.current;
+      const wasCounting =
+        prev.d + prev.h + prev.m + prev.s > 0;
+      const isZero = next.d + next.h + next.m + next.s === 0;
+      if (wasCounting && isZero) {
+        window.dispatchEvent(new CustomEvent("ny-countdown-zero"));
+      }
+      prevPartsRef.current = next;
+      setParts(next);
+    };
     void Promise.resolve().then(update);
     const timer = window.setInterval(update, 1000);
     return () => window.clearInterval(timer);

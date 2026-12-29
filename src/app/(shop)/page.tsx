@@ -5,6 +5,7 @@ import { ProcessSteps } from "@/components/home/ProcessSteps";
 import { BrandLogos } from "@/components/home/BrandLogos";
 import { Hero } from "@/components/home/Hero";
 import { NewYearCounter } from "@/components/home/NewYearCounter";
+import { NewYearSweep } from "@/components/home/NewYearSweep";
 import { timeUntilNewYearParts } from "@/lib/newyear";
 import { getPublicSettings, DEFAULT_FRONT_SETTINGS } from "@/lib/settings";
 import { getCategories, getProducts } from "@/lib/products";
@@ -91,6 +92,12 @@ export default async function HomePage() {
           enabled={cfg.newyear_counter_enabled}
           initialParts={timeUntilNewYearParts()}
         />
+
+        {/* Task 179: приветствие «С новым годом» за волной цвета —
+            первая загрузка главной в праздничном окне (1–14 января,
+            после окончания таймера); до праздника и вне сессии —
+            компонент ничего не рендерит. */}
+        <NewYearSweep />
 
         {/* Categories — картинки рандомятся из товаров категории на каждый запрос */}
         <section data-testid="home-cats" className="mx-auto max-w-[1200px] px-4 py-12">

@@ -367,6 +367,24 @@ export function ShopSettingsForm({ initial, onSaved }: Props) {
             <p className="mt-1 text-xs text-[var(--color-muted)]">
               Полоска под главным экраном: «До Нового года осталось N дней» и подпись. Текст правится в разделе «Текст на страницах» → «Главная». Сезонная фича — после праздников просто снимите галочку.
             </p>
+            {/* Task 179: проверка приветственного эффекта за волной цвета.
+                Открывает главную с ?ny_sweep=preview — принудительный показ
+                без календарного окна (эффект, который посетители видят
+                1–14 января при первой загрузке главной в новой сессии). */}
+            <div className="mt-3 flex flex-wrap items-center gap-3" data-testid="ny-sweep-preview-block">
+              <AButton
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => window.open("/?ny_sweep=preview", "_blank", "noopener")}
+                data-testid="ny-sweep-preview"
+              >
+                Проверить эффект «С новым годом»
+              </AButton>
+              <span className="text-xs text-[var(--color-muted)]">
+                Откроет главную в новой вкладке: волна в цветах сайта и надпись «С новым годом» — ровно то, что увидят посетители при первой загрузке 1–14 января, когда таймер досчитал до конца.
+              </span>
+            </div>
           </div>
 
           {/* Task 141: быстрый просмотр из каталога */}

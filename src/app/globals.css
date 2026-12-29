@@ -1119,3 +1119,144 @@ html[data-admin-theme="dark"][data-admin-ui="glass"] .admin-scope .admin-chrome-
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+/* ============================================================
+   Task 179: приветствие «С новым годом» за волной цвета (Sweep,
+   components/liquid-glass/glass-sweep.ts). Витрина всегда светлая
+   (тёмная тема — только /admin), поэтому карточка — светлое
+   «жидкое стекло» в фирменных тонах: #0274BE, гирлянда #4CC9F0,
+   бледный след #E3F2FF. Вуаль за карточкой — лёгкий синий градиент,
+   чтобы волна раскрывала не голую страницу, а праздник.
+   ============================================================ */
+.ny-sweep-root {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  cursor: pointer;
+  /* Белая «молочная» подложка + синее свечение: hero под карточкой
+     тонет в вуали и не просвечивает сквозь стекло дублирующими буквами */
+  background:
+    linear-gradient(rgba(255, 255, 255, 0.38), rgba(255, 255, 255, 0.38)),
+    radial-gradient(
+      ellipse at center,
+      rgba(2, 116, 190, 0.16),
+      rgba(2, 116, 190, 0.06) 55%,
+      transparent 78%
+    );
+  animation: ny-sweep-veil 0.9s ease-out both;
+}
+
+.ny-sweep-card {
+  position: relative;
+  width: min(92vw, 640px);
+  padding: 44px 36px 30px;
+  border-radius: 32px;
+  text-align: center;
+  background: linear-gradient(
+    150deg,
+    rgba(255, 255, 255, 0.9),
+    rgba(255, 255, 255, 0.8) 55%,
+    rgba(227, 242, 255, 0.85)
+  );
+  -webkit-backdrop-filter: blur(16px) saturate(1.35);
+  backdrop-filter: blur(16px) saturate(1.35);
+  border: 1px solid rgba(255, 255, 255, 0.75);
+  box-shadow:
+    0 34px 90px -34px rgba(2, 116, 190, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  /* Появление чуть позже волны: карточка раскрывается ЗА гребнем,
+     когда он проходит центр экрана */
+  animation: ny-sweep-card-in 0.85s cubic-bezier(0.22, 1, 0.36, 1) 0.35s both;
+}
+
+.ny-sweep-leaving {
+  animation: ny-sweep-fade 0.75s ease-in both;
+}
+.ny-sweep-leaving .ny-sweep-card {
+  animation: ny-sweep-card-out 0.75s ease-in both;
+}
+
+.ny-sweep-flake {
+  display: block;
+  font-size: 26px;
+  line-height: 1;
+  color: rgba(2, 116, 190, 0.5);
+  animation: ny-sweep-sway 5.5s ease-in-out infinite;
+}
+
+.ny-sweep-title {
+  margin-top: 14px;
+  font-family: var(--font-hero);
+  font-size: clamp(34px, 7vw, 62px);
+  line-height: 1.08;
+  background: linear-gradient(94deg, #0274be 12%, #1e9adf 48%, #4cc9f0 88%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.ny-sweep-brand {
+  margin-top: 12px;
+  font-size: 13px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: rgba(58, 58, 58, 0.55);
+}
+
+@keyframes ny-sweep-veil {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes ny-sweep-fade {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+@keyframes ny-sweep-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(26px) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes ny-sweep-card-out {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-14px) scale(0.97);
+  }
+}
+@keyframes ny-sweep-sway {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-6deg);
+  }
+  50% {
+    transform: translateY(6px) rotate(8deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ny-sweep-root,
+  .ny-sweep-card,
+  .ny-sweep-leaving .ny-sweep-card,
+  .ny-sweep-flake {
+    animation: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .ny-sweep-card {
+    padding: 34px 22px 24px;
+    border-radius: 26px;
+  }
+}
