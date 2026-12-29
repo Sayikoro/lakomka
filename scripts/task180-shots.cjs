@@ -59,36 +59,22 @@ const bad = (s) => { FAIL++; console.log("  FAIL " + s); };
   await page.waitForTimeout(1500);
   await page.screenshot({ path: OUT + "/2-full.png" });
 
-  /* ── Уход: hold 7000 мс от появления в DOM ── */
+  /* ── Уход: hold 7000 мс, затем волна Sweep снимает карточку (Task 182:
+     автоскрытие уходит той же волной, класс leaving больше не надевается;
+     запасной CSS-ветка проверена в task182-shots, reduced-motion) ── */
   const phaseOf = () =>
     page.evaluate(() => {
       const el = document.querySelector('[data-testid="ny-sweep-greeting"]');
       return el ? (el.className.includes("ny-sweep-leaving") ? "leaving" : "shown") : "absent";
     });
-  let left = false;
-  for (let i = 0; i < 40; i++) {
-    if ((await phaseOf()) === "leaving") { left = true; break; }
+  let absent = false;
+  for (let i = 0; i < 60; i++) {
+    if ((await phaseOf()) === "absent") { absent = true; break; }
     await page.waitForTimeout(250);
   }
-  if (left) ok("фаза leaving наступила");
-  else bad("leaving не наступила за 10 с");
-
-  /* Кадр в середине ухода + проверка анимации и направления движения */
-  const leaving = await page.evaluate(() => {
-    const card = document.querySelector(".ny-sweep-card");
-    const cs = getComputedStyle(card);
-    return { anim: cs.animationName, transform: cs.transform };
-  });
-  if (leaving.anim === "ny-sweep-card-out") ok("на уходе играет ny-sweep-card-out");
-  else bad("анимация ухода: " + leaving.anim);
-  /* matrix(a,b,c,d,tx,ty): ty > 0 — карточка уходит ВНИЗ (как приходила) */
-  const m = leaving.transform.match(/matrix\(([^)]+)\)/);
-  const ty = m ? parseFloat(m[1].split(",")[5]) : null;
-  if (ty !== null && ty > 0) ok(`карточка движется ВНИЗ (translateY=${ty.toFixed(1)}px — зеркало прихода)`);
-  else bad("карточка уходит не вниз: transform=" + leaving.transform);
-  await page.screenshot({ path: OUT + "/3-leaving-mid.png" });
-  await page.waitForTimeout(450);
-  await page.screenshot({ path: OUT + "/4-leaving-late.png" });
+  if (absent) ok("автоскрытие по hold-таймеру: карточка снята с DOM (уход волной — Task 182)");
+  else bad("карточка не снята с DOM за 15 с");
+  await page.screenshot({ path: OUT + "/3-after-auto.png" });
 
   /* После ухода страница снова чистая */
   await page.waitForTimeout(700);

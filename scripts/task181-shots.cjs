@@ -48,34 +48,60 @@ const bad = (s) => { FAIL++; console.log("  FAIL " + s); };
     ? ok('подпись: «ООО Компания «Лакомка»»')
     : bad("подпись: " + brand);
 
-  /* ── Клик по кнопке → тот же уход-зеркало (вниз), не мгновенное скрытие ── */
-  await btn.click();
-  let left = false;
-  for (let i = 0; i < 20; i++) {
-    const cls = await page.evaluate(() => {
-      const el = document.querySelector('[data-testid="ny-sweep-greeting"]');
-      return el ? el.className : "";
-    });
-    if (cls.includes("ny-sweep-leaving")) { left = true; break; }
+  /* ── Клик по кнопке → уход. Task 182: уход идёт той же волной Sweep
+     (канвас волны на экране, карточка стоит до гребня); без WebGL2/VT —
+     запасной CSS-зеркальный уход Task 180 (класс ny-sweep-leaving).
+     Сперва дожидаемся тишины после прихода: канвасы волны сняты и
+     html[data-sweep] убран, чтобы маркеры ухода не путались с приходом. */
+  let calm = false;
+  for (let i = 0; i < 60; i++) {
+    const st = await page.evaluate(() => ({
+      band: !!document.querySelector('canvas[style*="2147483000"]'),
+      lean: !!document.querySelector('canvas[style*="2147482999"]'),
+      attr: document.documentElement.hasAttribute("data-sweep"),
+    }));
+    if (!st.band && !st.lean && !st.attr) { calm = true; break; }
+    await page.waitForTimeout(150);
+  }
+  calm ? ok("приход доиграл: канвасы волны сняты") : bad("приход не завершился за 9 с");
+  await page.locator('[data-testid="ny-sweep-close"]').click();
+  let sweep = false, left = false;
+  for (let i = 0; i < 30; i++) {
+    const st = await page.evaluate(() => ({
+      cls: document.querySelector('[data-testid="ny-sweep-greeting"]')?.className || "",
+      band: !!document.querySelector('canvas[style*="2147483000"]'),
+      attr: document.documentElement.hasAttribute("data-sweep"),
+    }));
+    if (st.band || st.attr) { sweep = true; break; }
+    if (st.cls.includes("ny-sweep-leaving")) { left = true; break; }
     await page.waitForTimeout(100);
   }
-  if (left) ok("клик по кнопке запустил фазу leaving (плавный уход)");
-  else bad("после клика карточка не уходит плавно");
+  if (sweep) ok("клик по кнопке запускает уход волной Sweep (канвас волны на экране)");
+  else if (left) ok("клик по кнопке запустил фазу leaving (запасной CSS-уход)");
+  else bad("после клика карточка не уходит");
 
-  /* Замер в середине ухода: на нулевом кадре анимации transform ещё
-     identity (from = none), «зеркальность» видна на середине хода */
-  await page.waitForTimeout(350);
-  const leaving = await page.evaluate(() => {
-    const c = document.querySelector(".ny-sweep-card");
-    return getComputedStyle(c).transform;
-  });
-  const m = leaving.match(/matrix\(([^)]+)\)/);
-  const ty = m ? parseFloat(m[1].split(",")[5]) : null;
-  if (ty !== null && ty > 0) ok(`карточка уходит ВНИЗ (translateY=${ty.toFixed(1)}px — зеркало прихода)`);
-  else bad("уход по кнопке не зеркалит приход: " + leaving);
-  await page.screenshot({ path: OUT + "/2-leaving-mid.png" });
-
-  await page.waitForTimeout(1100);
+  if (left) {
+    /* Запасной путь: замер в середине ухода — на нулевом кадре анимации
+       transform ещё identity (from = none), «зеркальность» видна на
+       середине хода */
+    await page.waitForTimeout(350);
+    const leaving = await page.evaluate(() => {
+      const c = document.querySelector(".ny-sweep-card");
+      return c ? getComputedStyle(c).transform : "";
+    });
+    const m = leaving.match(/matrix\(([^)]+)\)/);
+    const ty = m ? parseFloat(m[1].split(",")[5]) : null;
+    if (ty !== null && ty > 0) ok(`карточка уходит ВНИЗ (translateY=${ty.toFixed(1)}px — зеркало прихода)`);
+    else bad("уход по кнопке не зеркалит приход: " + leaving);
+    await page.screenshot({ path: OUT + "/2-leaving-mid.png" });
+    await page.waitForTimeout(1100);
+  } else {
+    /* Волновой путь: класс leaving так и не надевается (проверено выше);
+       карточку снимает change волны в момент turn (~0,5-0,7 с после
+       клика — точные фазы в task182-phases.cjs), затем волна доигрывает */
+    await page.screenshot({ path: OUT + "/2-exit-gather.png" });
+    await page.waitForTimeout(1600);
+  }
   const gone = await page.evaluate(
     () => !document.querySelector('[data-testid="ny-sweep-greeting"]')
   );

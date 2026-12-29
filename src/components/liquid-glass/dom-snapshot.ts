@@ -521,12 +521,42 @@ function drawText(
   if ('letterSpacing' in ctx) ctx.letterSpacing = style.letterSpacing === 'normal' ? '0px' : style.letterSpacing
   ctx.direction = rtl ? 'rtl' : 'ltr'
   ctx.textAlign = 'left'
-  ctx.fillStyle = style.color
   ctx.textBaseline = 'alphabetic'
   const metrics = ctx.measureText('Hgİş')
   const ascent = metrics.fontBoundingBoxAscent
   const descent = metrics.fontBoundingBoxDescent
   const space = ctx.measureText(' ').width
+  // Task 182 (локальное дополнение): `background-clip: text` красит фон
+  // ВНУТРИ букв, и страница показывает такой текст через `color: transparent`
+  // (цифры счётчика «До Нового года», заголовок приветствия). Буквам здесь
+  // достаётся их собственный фон: первый поддержанный слой `background-image`,
+  // разложенный по box элемента (fillGradient) и наложенный паттерном без
+  // повтора с переносом на место элемента. Без этого градиентный текст в
+  // снимке волны невидим — уходящая карточка теряла бы заголовок.
+  let fill: string | CanvasPattern = style.color
+  if (style.backgroundClip.split(',')[0].trim() === 'text') {
+    const gradient = imagesOf(style).find(
+      (image): image is Gradient => !!image && image.kind !== 'url',
+    )
+    const er = node.parentElement?.getBoundingClientRect()
+    if (gradient && er && er.width > 0 && er.height > 0) {
+      const w = Math.max(1, Math.round(er.width))
+      const h = Math.max(1, Math.round(er.height))
+      const paper = document.createElement('canvas')
+      paper.width = w
+      paper.height = h
+      const paperCtx = paper.getContext('2d')
+      if (paperCtx) {
+        fillGradient(paperCtx, gradient, w, h)
+        const pattern = ctx.createPattern(paper, 'no-repeat')
+        if (pattern) {
+          pattern.setTransform(new DOMMatrix([1, 0, 0, 1, er.left - originX, er.top - originY]))
+          fill = pattern
+        }
+      }
+    }
+  }
+  ctx.fillStyle = fill
   // Fill each line with as many words as fit (a single line takes them all).
   const words = text.split(' ')
   let next = 0
