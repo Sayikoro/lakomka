@@ -1123,10 +1123,11 @@ html[data-admin-theme="dark"][data-admin-ui="glass"] .admin-scope .admin-chrome-
 /* ============================================================
    Task 179: приветствие «С новым годом» за волной цвета (Sweep,
    components/liquid-glass/glass-sweep.ts). Витрина всегда светлая
-   (тёмная тема — только /admin), поэтому карточка — светлое
-   «жидкое стекло» в фирменных тонах: #0274BE, гирлянда #4CC9F0,
-   бледный след #E3F2FF. Вуаль за карточкой — лёгкий синий градиент,
-   чтобы волна раскрывала не голую страницу, а праздник.
+   (тёмная тема — только /admin), поэтому карточка — светлая, в
+   фирменных тонах: #0274BE, гирлянда #4CC9F0, бледный след #E3F2FF.
+   Task 180: прозрачности нет — вуаль за карточкой и сама карточка
+   непрозрачны (hero не просвечивает вовсе), а уход повторяет приход:
+   те же длительности, кривые и обратное движение карточки.
    ============================================================ */
 .ny-sweep-root {
   position: fixed;
@@ -1137,16 +1138,16 @@ html[data-admin-theme="dark"][data-admin-ui="glass"] .admin-scope .admin-chrome-
   justify-content: center;
   padding: 20px;
   cursor: pointer;
-  /* Белая «молочная» подложка + синее свечение: hero под карточкой
-     тонет в вуали и не просвечивает сквозь стекло дублирующими буквами */
+  /* Непрозрачная светлая подложка + синее свечение: hero под
+     всплывашкой скрыт целиком, просвечивать нечему (Task 180) */
   background:
-    linear-gradient(rgba(255, 255, 255, 0.38), rgba(255, 255, 255, 0.38)),
     radial-gradient(
       ellipse at center,
-      rgba(2, 116, 190, 0.16),
-      rgba(2, 116, 190, 0.06) 55%,
+      rgba(2, 116, 190, 0.14),
+      rgba(2, 116, 190, 0.05) 55%,
       transparent 78%
-    );
+    ),
+    linear-gradient(180deg, #ffffff, #e9f4ff);
   animation: ny-sweep-veil 0.9s ease-out both;
 }
 
@@ -1156,14 +1157,13 @@ html[data-admin-theme="dark"][data-admin-ui="glass"] .admin-scope .admin-chrome-
   padding: 44px 36px 30px;
   border-radius: 32px;
   text-align: center;
+  /* Task 180: плотная непрозрачная карточка вместо стекла с альфой */
   background: linear-gradient(
     150deg,
-    rgba(255, 255, 255, 0.9),
-    rgba(255, 255, 255, 0.8) 55%,
-    rgba(227, 242, 255, 0.85)
+    #ffffff,
+    #f7fbff 55%,
+    #e3f2ff
   );
-  -webkit-backdrop-filter: blur(16px) saturate(1.35);
-  backdrop-filter: blur(16px) saturate(1.35);
   border: 1px solid rgba(255, 255, 255, 0.75);
   box-shadow:
     0 34px 90px -34px rgba(2, 116, 190, 0.55),
@@ -1173,11 +1173,14 @@ html[data-admin-theme="dark"][data-admin-ui="glass"] .admin-scope .admin-chrome-
   animation: ny-sweep-card-in 0.85s cubic-bezier(0.22, 1, 0.36, 1) 0.35s both;
 }
 
+/* Task 180: уход зеркалит приход — вуаль тает с теми же 0.9s
+   ease-out, что наливалась, карточка уходит тем же движением снизу
+   (обратный ny-sweep-card-in: та же 0.85s cubic-bezier и величины) */
 .ny-sweep-leaving {
-  animation: ny-sweep-fade 0.75s ease-in both;
+  animation: ny-sweep-fade 0.9s ease-out both;
 }
 .ny-sweep-leaving .ny-sweep-card {
-  animation: ny-sweep-card-out 0.75s ease-in both;
+  animation: ny-sweep-card-out 0.85s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .ny-sweep-flake {
@@ -1225,6 +1228,8 @@ html[data-admin-theme="dark"][data-admin-ui="glass"] .admin-scope .admin-chrome-
     transform: none;
   }
 }
+/* Зеркало ny-sweep-card-in: не «вверх и сжалась», а вернулась тем же
+   путём, каким приходила — вниз на 26px и к масштабу 0.94 */
 @keyframes ny-sweep-card-out {
   from {
     opacity: 1;
@@ -1232,7 +1237,7 @@ html[data-admin-theme="dark"][data-admin-ui="glass"] .admin-scope .admin-chrome-
   }
   to {
     opacity: 0;
-    transform: translateY(-14px) scale(0.97);
+    transform: translateY(26px) scale(0.94);
   }
 }
 @keyframes ny-sweep-sway {

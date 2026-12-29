@@ -17,8 +17,8 @@
    сессии вкладки показывает волну в тонах сайта: она собирается у
    верхнего края, пересекает экран, изгибая и размывая страницу, и за
    ней открывается стеклянная карточка «С новым {год} годом».
-   Карточка задерживается на несколько секунд и плавно тает, оставляя
-   главную как была.
+   Карточка задерживается на несколько секунд и уходит тем же
+   движением, каким приходила (Task 180), оставляя главную как была.
 
    Правило показа — «каждый раз, как страницу первый раз загружают,
    но только после окончания таймера»:
@@ -37,7 +37,7 @@
    ============================================================ */
 
 import { useEffect, useState } from "react";
-import { flushSync } from "react-dom";
+import { flushSync, createPortal } from "react-dom";
 import { sweepPage } from "@/components/liquid-glass/glass-sweep";
 import {
   isNewyearGreetingTime,
@@ -50,13 +50,16 @@ import {
    Порядок документации Sweep: deep, vivid, light, pale. */
 const NY_SWEEP_COLORS = ["#054A80", "#0274BE", "#4CC9F0", "#E3F2FF"];
 
-/* Сколько карточка держится на экране (мс) и как быстро тает после.
+/* Сколько карточка держится на экране (мс) и как долго уходит после.
    Hold отсчитывается от постановки в DOM (change в начале view
    transition): волна собирается и пересекает экран ещё ~3,2 с
    (SWEEP.gather 1500 + run 1700), поэтому 7000 мс дают ~4,5 с
-   чтения карточки ПОСЛЕ того, как волна ушла. */
+   чтения карточки ПОСЛЕ того, как волна ушла.
+   Уход = самое длинное из анимаций «leaving» в globals.css
+   (вуаль ny-sweep-fade 0.9s) — иначе корень снимется с DOM раньше,
+   чем таяние закончится. */
 const GREETING_HOLD_MS = 7000;
-const GREETING_FADE_MS = 800;
+const GREETING_FADE_MS = 900;
 
 type Phase = "idle" | "shown" | "leaving";
 
@@ -143,7 +146,7 @@ export function NewYearSweep() {
     return () => window.clearTimeout(t);
   }, []);
 
-  /* Карточка: задержалась — тает; растаяла — снята с DOM */
+  /* Карточка: задержалась — уходит; ушла — снята с DOM */
   useEffect(() => {
     if (phase === "shown") {
       const t = window.setTimeout(() => setPhase("leaving"), GREETING_HOLD_MS);
@@ -157,7 +160,12 @@ export function NewYearSweep() {
 
   if (phase === "idle") return null;
 
-  return (
+  /* Портал в body (Task 180): всплывашка смонтирована внутри контента
+     главной и без портала заперта в stacking-контексте секции — шапка
+     (z-40) и cookie-баннер (z-90) отрисовывались ПОВЕРХ вуали, и
+     «непрозрачное» перекрытие не работало. Портал поднимает z-index
+     9999 в корневой контекст — вуаль закрывает весь экран. */
+  return createPortal(
     <div
       className={`ny-sweep-root${phase === "leaving" ? " ny-sweep-leaving" : ""}`}
       data-testid="ny-sweep-greeting"
@@ -172,6 +180,7 @@ export function NewYearSweep() {
         <p className="ny-sweep-title">{text}</p>
         <p className="ny-sweep-brand">Лакомка</p>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
