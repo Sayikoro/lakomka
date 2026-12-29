@@ -34,6 +34,10 @@
    Дебаг: /?ny_sweep=preview — принудительный показ: без календарного
    окна и без записи флага (кнопка «Проверить эффект „С новым годом“»
    в админке: Настройки → Витрина → счётчик «До Нового года»).
+
+   Task 181: на карточке — явная кнопка закрытия (тот же уход-зеркало,
+   что и автоскрытие); подпись внизу — юридическое наименование
+   «ООО Компания «Лакомка»» (как в футере и политике конфиденциальности).
    ============================================================ */
 
 import { useEffect, useState } from "react";
@@ -174,11 +178,29 @@ export function NewYearSweep() {
       onClick={() => setPhase("leaving")}
     >
       <div className="ny-sweep-card">
+        {/* Task 181: явная кнопка закрытия — тот же плавный уход-зеркало,
+            что и у автоскрытия/клика по вуали; stopPropagation, чтобы
+            клик по кнопке не всплывал в клик по оверлею (эффект тот же,
+            но семантика чище) */}
+        <button
+          type="button"
+          className="ny-sweep-close"
+          aria-label="Закрыть"
+          data-testid="ny-sweep-close"
+          onClick={(e) => {
+            e.stopPropagation();
+            setPhase("leaving");
+          }}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden focusable="false">
+            <path d="M6 6l12 12M18 6L6 18" />
+          </svg>
+        </button>
         <span className="ny-sweep-flake" aria-hidden>
           ❄
         </span>
         <p className="ny-sweep-title">{text}</p>
-        <p className="ny-sweep-brand">Лакомка</p>
+        <p className="ny-sweep-brand">ООО Компания «Лакомка»</p>
       </div>
     </div>,
     document.body
