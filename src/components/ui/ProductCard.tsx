@@ -1,10 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useCart } from "@/store/cart";
+import { useSalesGate, salesGateInit } from "@/store/sales-gate";
+import { useSalesBlob, SalesBubble } from "@/components/ui/SalesBlob";
 import { formatPrice } from "@/lib/utils";
 import { SmartImage } from "@/components/ui/SmartImg";
+import { useT } from "@/components/texts/TextsProvider";
 import type { Product } from "@/lib/types";
 
 interface Props {
@@ -25,13 +28,28 @@ function isPlayableLocalVideo(url: string | null | undefined): boolean {
 
 export function ProductCard({ product, showVideos = true, onQuickView }: Props) {
   const add = useCart((s) => s.add);
+  const t = useT();
   const [hover, setHover] = useState(false);
   const [videoError, setVideoError] = useState(false);
   /* Task 140: зелёная галочка после добавления — как в карточке каталога
      (ProductCardNew): нажал — корзина приняла, ответ на месте. */
   const [added, setAdded] = useState(false);
 
+  /* Task 183: сезон закрыт? Живой флаг с /api/settings/public (см. sales-gate) */
+  const salesOff = useSalesGate((s) => s.disabled);
+  useEffect(() => {
+    salesGateInit();
+  }, []);
+  /* Блоб «продажи закончились» — всплывает из кнопки вместо добавления */
+  const { visible: blobVisible, pop: blobPop } = useSalesBlob();
+
   const quickAdd = () => {
+    /* Task 183: сезон закрыт — клик не уходит в пустоту: из кнопки
+       всплывает блоб с сообщением о завершении продаж */
+    if (salesOff) {
+      blobPop();
+      return;
+    }
     add(product, 1);
     setAdded(true);
     window.setTimeout(() => setAdded(false), 1400);
@@ -161,17 +179,23 @@ export function ProductCard({ product, showVideos = true, onQuickView }: Props) 
             )}
           </div>
 
-          <button
-            type="button"
-            onClick={quickAdd}
-            aria-label={`Добавить «${product.name}» в корзину`}
-            title="Добавить в корзину"
-            className={`group/cart relative grid h-9 w-9 shrink-0 place-items-end overflow-hidden rounded-full text-white outline-none transition-all duration-150 ease-out active:scale-90 sm:h-11 sm:w-11 ${
-              added
-                ? "bg-[#2e9e5b]"
-                : "bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)]"
-            }`}
-          >
+          {/* Task 183: при закрытом сезоне кнопка видна, но затемнена;
+              клик всплывает блобом «продажи закончились» из кнопки */}
+          <span className="relative grid h-9 w-9 shrink-0 sm:h-11 sm:w-11">
+            <button
+              type="button"
+              onClick={quickAdd}
+              aria-label={`Добавить «${product.name}» в корзину`}
+              aria-disabled={salesOff || undefined}
+              title={salesOff ? t("sales_closed_blob") : "Добавить в корзину"}
+              className={`group/cart relative grid h-full w-full place-items-end overflow-hidden rounded-full text-white outline-none transition-all duration-150 ease-out ${
+                salesOff
+                  ? "sales-off-btn bg-[var(--color-primary)]"
+                  : added
+                    ? "bg-[#2e9e5b] active:scale-90"
+                    : "bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] active:scale-90"
+              }`}
+            >
             {added ? (
               <svg
                 viewBox="0 0 24 24"
@@ -222,6 +246,8 @@ export function ProductCard({ product, showVideos = true, onQuickView }: Props) 
             )}
             <span className="sr-only">Добавить в корзину</span>
           </button>
+            <SalesBubble show={blobVisible} />
+          </span>
         </div>
       </div>
     </div>

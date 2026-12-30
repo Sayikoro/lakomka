@@ -4,7 +4,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { formatPrice } from "@/lib/utils";
 import { useCart } from "@/store/cart";
+import { useSalesGate, salesGateInit } from "@/store/sales-gate";
+import { useSalesBlob, SalesBubble } from "@/components/ui/SalesBlob";
 import { SmartImg } from "@/components/ui/SmartImg";
+import { useT } from "@/components/texts/TextsProvider";
 import type { Product, ProductMedia } from "@/lib/types";
 
 /* ============================================================
@@ -105,12 +108,28 @@ export function ProductCardNew({
   onQuickView,
 }: Props) {
   const add = useCart((s) => s.add);
+  const t = useT();
   const [added, setAdded] = useState(false);
+
+  /* Task 183: сезон закрыт? Живой флаг с /api/settings/public — на статике
+     значение запекается при сборке, после монтирования сверяется с API. */
+  const salesOff = useSalesGate((s) => s.disabled);
+  useEffect(() => {
+    salesGateInit();
+  }, []);
+  /* Блоб «продажи закончились» — всплывает из кнопки вместо добавления */
+  const { visible: blobVisible, pop: blobPop } = useSalesBlob();
 
   const href = `/product/${product.slug}`;
 
   const quickAdd = (e: React.MouseEvent) => {
     e.stopPropagation(); // не открывать карточку товара
+    /* Task 183: сезон закрыт — кнопка гаснет, но клик не уходит в пустоту:
+       из неё всплывает блоб с сообщением о завершении продаж */
+    if (salesOff) {
+      blobPop();
+      return;
+    }
     add(product, 1);
     setAdded(true);
     window.setTimeout(() => setAdded(false), 1400);
@@ -407,17 +426,23 @@ export function ProductCardNew({
             <span className="sr-only">Перейти</span>
           </Link>
 
-          <button
-            type="button"
-            onClick={quickAdd}
-            aria-label={`Добавить «${product.name}» в корзину`}
-            title="Добавить в корзину"
-            className={`group/cart relative grid aspect-square h-full max-h-[36px] shrink-0 place-items-end overflow-hidden rounded-full text-white outline-none transition-all duration-150 ease-out active:scale-90 sm:max-h-[44px] ${
-              added
-                ? "bg-[#2e9e5b]"
-                : "bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)]"
-            }`}
-          >
+          {/* Task 183: при закрытом сезоне кнопка видна, но затемнена;
+              клик всплывает блобом «продажи закончились» из кнопки */}
+          <span className="relative grid aspect-square h-full max-h-[36px] shrink-0 sm:max-h-[44px]">
+            <button
+              type="button"
+              onClick={quickAdd}
+              aria-label={`Добавить «${product.name}» в корзину`}
+              aria-disabled={salesOff || undefined}
+              title={salesOff ? t("sales_closed_blob") : "Добавить в корзину"}
+              className={`group/cart relative grid h-full w-full place-items-end overflow-hidden rounded-full text-white outline-none transition-all duration-150 ease-out ${
+                salesOff
+                  ? "sales-off-btn bg-[var(--color-primary)]"
+                  : added
+                    ? "bg-[#2e9e5b] active:scale-90"
+                    : "bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] active:scale-90"
+              }`}
+            >
             {added ? (
               <svg viewBox="0 0 24 24" className="h-5 w-5 place-self-center" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                 <path d="M4.5 12.5l5 5L20 7" />
@@ -440,6 +465,8 @@ export function ProductCardNew({
             )}
             <span className="sr-only">Добавить в корзину</span>
           </button>
+            <SalesBubble show={blobVisible} />
+          </span>
         </div>
       </article>
     </div>

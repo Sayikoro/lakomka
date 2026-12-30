@@ -75,6 +75,10 @@ class AdminSettingsController
         'newyear_counter_enabled',
         /* Task 141: быстрый просмотр товара из каталога (модалка) */
         'quick_view_enabled',
+        /* Task 183: сезон закрыт — кнопки «В корзину» витрины видны,
+           но затемнены и не добавляют товары; клик всплывает блобом
+           «продажи закончились». "1" = продажи отключены. */
+        'sales_disabled',
         /* Task 146: блок «логотипы фабрик» — шорткод галереи [gallery слаг].
            Пусто = встроенный набор логотипов. */
         'brands_gallery',
@@ -100,6 +104,9 @@ class AdminSettingsController
         /* Task 141: счётчик и быстрый просмотр — публичные */
         'newyear_counter_enabled',
         'quick_view_enabled',
+        /* Task 183: флаг «продажи подарков завершены» — витрине нужен
+           без авторизации (кнопки «В корзину» гасятся на клиентах) */
+        'sales_disabled',
         /* Task 146: шорткод галереи блока фабрик — публичный (витрина) */
         'brands_gallery',
         /* Task 174: эффект попапов витрине нужен без авторизации */
@@ -210,7 +217,7 @@ class AdminSettingsController
     public static function publicShow(PDO $pdo): void
     {
         $rows = $pdo->query(
-            "SELECT key, value FROM settings WHERE key IN ('hero_image','hero_slider_enabled','hero_slides','product_card_template','card_video_enabled','ym_id','metrika_code','metrica_embed_url','snow_enabled','snow_count','snow_count_mobile','snow_speed','snow_size','snow_color','snow_flake','newyear_counter_enabled','quick_view_enabled','brands_gallery','popup_effect') OR key LIKE 'text_%'"
+            "SELECT key, value FROM settings WHERE key IN ('hero_image','hero_slider_enabled','hero_slides','product_card_template','card_video_enabled','ym_id','metrika_code','metrica_embed_url','snow_enabled','snow_count','snow_count_mobile','snow_speed','snow_size','snow_color','snow_flake','newyear_counter_enabled','quick_view_enabled','sales_disabled','brands_gallery','popup_effect') OR key LIKE 'text_%'"
         )->fetchAll();
         $map = [];
         foreach ($rows as $r) {
@@ -264,6 +271,10 @@ class AdminSettingsController
         /* Task 141: быстрый просмотр — по умолчанию включён */
         $quickView = ($map['quick_view_enabled'] ?? '1') === '0' ? false : true;
 
+        /* Task 183: «продажи подарков завершены» — по умолчанию ВЫКЛЮЧЕНО
+           (продажи работают). "1" = кнопки «В корзину» гаснут на витрине. */
+        $salesDisabled = ($map['sales_disabled'] ?? '0') === '1';
+
         /* Task 146: шорткод галереи блока фабрик — наружу как есть
            (парсит витрина; пусто = встроенный набор логотипов) */
         $brandsGallery = mb_substr(trim((string)($map['brands_gallery'] ?? '')), 0, 300);
@@ -294,6 +305,7 @@ class AdminSettingsController
             'snow'                  => self::snowConfig($map),
             'newyear_counter_enabled' => $newyearCounter,
             'quick_view_enabled'    => $quickView,
+            'sales_disabled'        => $salesDisabled,
             'brands_gallery'        => $brandsGallery,
             'popup_effect'          => $popupFx,
             'texts'                 => $texts ?: new stdClass(), // пустой объект, не массив
@@ -315,7 +327,7 @@ class AdminSettingsController
            true/false, "true"/"false", "on"/"off", "да"/"нет" — иначе старый
            кэш браузера или другой клиент ловит 422 «…: 0 | 1» и настройки
            не сохраняются вовсе. null = ключ не менять. */
-        foreach (['hero_slider_enabled', 'snow_enabled', 'card_video_enabled', 'notify_admin_email', 'newyear_counter_enabled', 'quick_view_enabled'] as $bk) {
+        foreach (['hero_slider_enabled', 'snow_enabled', 'card_video_enabled', 'notify_admin_email', 'newyear_counter_enabled', 'quick_view_enabled', 'sales_disabled'] as $bk) {
             if (!array_key_exists($bk, $data)) continue;
             $v = $data[$bk];
             if (is_bool($v)) {
@@ -374,6 +386,11 @@ class AdminSettingsController
         if (isset($data['quick_view_enabled'])
             && !in_array((string)$data['quick_view_enabled'], ['0', '1'], true)) {
             jsonResponse(['error' => 'quick_view_enabled: 0 | 1'], 422);
+        }
+        /* Task 183: «продажи подарков завершены» */
+        if (isset($data['sales_disabled'])
+            && !in_array((string)$data['sales_disabled'], ['0', '1'], true)) {
+            jsonResponse(['error' => 'sales_disabled: 0 | 1'], 422);
         }
         /* Task 146: шорткод галереи блока фабрик — мягкая проверка: длина
            и разумные символы (шорткод [gallery слаг] или пусто). Ошибку

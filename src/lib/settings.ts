@@ -40,6 +40,11 @@ export interface ShopFrontSettings {
   newyear_counter_enabled: boolean;
   /** Task 141: быстрый просмотр товара из каталога (модалка) */
   quick_view_enabled: boolean;
+  /** Task 183: «продажи подарков завершены» — кнопки «В корзину» витрины
+   *  видны, но затемнены и не добавляют: клик всплывает блобом с текстом
+   *  sales_closed_blob. Переключается галочкой в админке (Настройки →
+   *  Витрина), когда сезон покупки подарков заканчивается. */
+  sales_disabled: boolean;
   /** Task 146: шорткод галереи блока фабрик («[gallery слаг]» или голый слаг);
    *  пусто = встроенный набор логотипов из mock-data */
   brands_gallery: string;
@@ -69,6 +74,9 @@ export const DEFAULT_FRONT_SETTINGS: ShopFrontSettings = {
   /* Task 141: обе фичи по умолчанию включены — владелец отключает галочкой */
   newyear_counter_enabled: true,
   quick_view_enabled: true,
+  /* Task 183: продажи по умолчанию РАБОТАЮТ — флаг включается явной
+     галочкой в админке, когда сезон покупки подарков закончился */
+  sales_disabled: false,
   /* Task 146: пусто = витрина сама попробует дефолтную галерею fabriki
      (посеяна в репозитории), а при неудаче вернётся к mock-логотипам */
   brands_gallery: "",
@@ -87,6 +95,7 @@ interface ApiPublicSettings {
   snow?: Parameters<typeof parseSnowConfig>[0];
   newyear_counter_enabled?: boolean;
   quick_view_enabled?: boolean;
+  sales_disabled?: boolean;
   brands_gallery?: string;
   popup_effect?: string;
   texts?: Record<string, unknown>;
@@ -133,6 +142,10 @@ export const getPublicSettings = cache(async function (): Promise<ShopFrontSetti
       /* Task 141: по умолчанию включены (ключа нет в БД — фича работает) */
       newyear_counter_enabled: d.newyear_counter_enabled !== false,
       quick_view_enabled: d.quick_view_enabled !== false,
+      /* Task 183: продажи выключаются ТОЛЬКО явным флагом из API
+         (true). Отсутствие ключа/битое значение = продажи работают —
+         витрина не должна гаснуть из-за сбоя настроек. */
+      sales_disabled: d.sales_disabled === true,
       brands_gallery: typeof d.brands_gallery === "string" ? d.brands_gallery : "",
       /* Task 174: эффект попапов — строго из белого списка, иначе дефолт «gum» */
       popup_effect: parsePopupFx(d.popup_effect),

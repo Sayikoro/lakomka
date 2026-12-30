@@ -1304,3 +1304,92 @@ html[data-admin-theme="dark"][data-admin-ui="glass"] .admin-scope .admin-chrome-
     border-radius: 26px;
   }
 }
+
+/* ============================================================
+   Task 183: «продажи подарков завершены» (Настройки → Витрина).
+   Кнопки «В корзину» витрины остаются на местах, но гаснут:
+   серый вид (grayscale + приглушение) и курсор «нельзя».
+   Клик по погасшей кнопке НЕ добавляет товар — из неё
+   всплывает мягкий блоб «продажи закончились» и тает.
+   ============================================================ */
+
+/* Погасшая кнопка: видна, но неактивна (затемнённая). Кликабельность
+   сохранена намеренно — именно клик вызывает блоб-подсказку; таблица
+   доступности честно сообщает состояние через aria-disabled.
+   Специфичность с учётом правила Task 155 (button:not(:disabled) —
+   cursor: pointer): наш селектор такой же сильный и стоит позже. */
+button.sales-off-btn:not(:disabled) {
+  filter: grayscale(1);
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* Блоб-подсказка: привязан к правому краю кнопки-обёртки (кнопка —
+   крайний правый элемент строки карточки, блоб растёт влево и не
+   вылезает за карточку), pointer-events off — не мешает кликам. */
+.sales-blob {
+  position: absolute;
+  bottom: calc(100% + 9px);
+  right: 0;
+  z-index: 40;
+  pointer-events: none;
+  max-width: 190px;
+  padding: 7px 13px;
+  border-radius: 16px;
+  border: 1px solid rgba(2, 116, 190, 0.28);
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow:
+    0 10px 28px rgba(23, 58, 86, 0.2),
+    0 2px 8px rgba(23, 58, 86, 0.12);
+  color: #3a3a3a;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.35;
+  text-align: center;
+  transform-origin: bottom right;
+  animation: sales-blob-pop 3.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Хвостик-пузырёк: соединяет блоб с кнопкой, откуда он вышел */
+.sales-blob::after {
+  content: "";
+  position: absolute;
+  bottom: -4px;
+  right: 16px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid rgba(2, 116, 190, 0.28);
+  border-top: none;
+  border-left: none;
+}
+
+@keyframes sales-blob-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.3) translateY(8px);
+  }
+  14% {
+    opacity: 1;
+    transform: scale(1.08) translateY(0);
+  }
+  24% {
+    transform: scale(1);
+  }
+  78% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.94) translateY(-6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sales-blob {
+    animation-duration: 1.2s;
+    animation-timing-function: ease-out;
+  }
+}

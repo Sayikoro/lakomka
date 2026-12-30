@@ -42,6 +42,7 @@ function shopSnapshot(f: AdminSettings, slides: { url: string }[]): string {
     card_video_enabled: f.card_video_enabled,
     newyear_counter_enabled: f.newyear_counter_enabled,
     quick_view_enabled: f.quick_view_enabled,
+    sales_disabled: f.sales_disabled,
     brands_gallery: f.brands_gallery ?? "",
     popup_effect: f.popup_effect,
     snow_enabled: f.snow_enabled,
@@ -138,6 +139,8 @@ export function ShopSettingsForm({ initial, onSaved }: Props) {
         /* Task 141: счётчик «До Нового года» и быстрый просмотр */
         newyear_counter_enabled: form.newyear_counter_enabled === "1" ? "1" : "0",
         quick_view_enabled: form.quick_view_enabled === "1" ? "1" : "0",
+        /* Task 183: «продажи подарков завершены» */
+        sales_disabled: form.sales_disabled === "1" ? "1" : "0",
         /* Task 146: шорткод галереи блока фабрик (пусто = дефолтная fabriki) */
         brands_gallery: (form.brands_gallery ?? "").trim(),
         /* Task 174: эффект появления попапов — ОДИН на сайт (радио-список выше,
@@ -385,6 +388,29 @@ export function ShopSettingsForm({ initial, onSaved }: Props) {
                 Откроет главную в новой вкладке: волна в цветах сайта и надпись «С новым годом» — ровно то, что увидят посетители при первой загрузке 1–14 января, когда таймер досчитал до конца.
               </span>
             </div>
+          </div>
+
+          {/* Task 183: «продажи подарков завершены» — сезон закрыт.
+              Кнопки «В корзину» витрины остаются на местах, но гаснут
+              (затемнённый серый вид), а клик по ним вместо добавления
+              всплывает блобом «продажи закончились». Текст блоба правится
+              в «Текст на страницах» → ключ sales_closed_blob. */}
+          <div className="mt-4 rounded-lg border border-[var(--color-border)] p-4" data-testid="toggle-sales-closed">
+            <label className="flex cursor-pointer items-center gap-3">
+              <ACheckbox
+                checked={form.sales_disabled === "1"}
+                onChange={(e) =>
+                  setField("sales_disabled", e.target.checked ? "1" : "0")
+                }
+                className="accent-[var(--color-primary)]"
+              />
+              <span className="text-sm font-medium text-[var(--color-heading)]">
+                Продажи подарков завершены (сезон закрыт)
+              </span>
+            </label>
+            <p className="mt-1 text-xs text-[var(--color-muted)]">
+              Сезон покупки подарков заканчивается — включите на время межсезонья. Все кнопки «В корзину» на сайте останутся на местах, но станут серыми и неактивными; при клике из кнопки всплывает сообщение «Продажи подарков закончились». Снимите галочку — продажи вернутся без пересборки сайта.
+            </p>
           </div>
 
           {/* Task 141: быстрый просмотр из каталога */}

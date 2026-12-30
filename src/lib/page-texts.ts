@@ -62,6 +62,9 @@ export const PAGE_TEXTS: PageTextsDef[] = [
       { key: "global_footer_download_catalogs", label: "Футер — ссылка «Скачать каталоги»", def: "Скачать каталоги" },
       { key: "global_footer_credits_prefix", label: "Футер — «Сделано …»", def: "Сделано" },
       { key: "global_footer_credits_name", label: "Футер — имя студии", def: "ShabanOFF Design" },
+      /* Task 183: сообщение блоба у погасших кнопок «В корзину»
+         (включается галочкой «Продажи подарков завершены» в Настройках) */
+      { key: "sales_closed_blob", label: "Блоб у кнопок «В корзину» (сезон закрыт)", def: "Продажи подарков закончились", hint: "Всплывает при клике по затемнённой кнопке, когда в Настройках включено «Продажи подарков завершены»" },
     ],
   },
   {
